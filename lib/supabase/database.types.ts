@@ -176,6 +176,7 @@ export type Database = {
           | "cgv_accepted_at"
           | "confirmation_email_sent_at"
           | "pickup_ready_email_sent_at"
+          | "shipped_email_sent_at"
         > & {
           id?: string;
           tracking_token?: string;
@@ -184,6 +185,7 @@ export type Database = {
           cgv_accepted_at?: string | null;
           confirmation_email_sent_at?: string | null;
           pickup_ready_email_sent_at?: string | null;
+          shipped_email_sent_at?: string | null;
           created_at?: string;
           updated_at?: string;
           paid_at?: string | null;

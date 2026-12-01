@@ -28,7 +28,7 @@ select * from cron.job where jobname like '%stock%' or command like '%release_ex
 -- Colonnes légales / e-mail
 select column_name from information_schema.columns
   where table_name = 'shop_orders' and column_name in (
-    'cgv_version', 'pickup_ready_email_sent_at', 'confirmation_email_sent_at'
+    'cgv_version', 'pickup_ready_email_sent_at', 'confirmation_email_sent_at', 'shipped_email_sent_at'
   );
 ```
 
