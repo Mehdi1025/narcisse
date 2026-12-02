@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { fulfillPaidStripeCheckout } from "@/lib/shop/fulfillStripeCheckout";
+import { syncOrderFromChargeRefunded } from "@/lib/shop/syncStripeRefund";
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type Stripe from "stripe";
@@ -33,6 +34,14 @@ export async function POST(request: Request) {
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Signature invalide";
     return NextResponse.json({ error: msg }, { status: 400 });
+  }
+
+  if (event.type === "charge.refunded") {
+    try {
+      await syncOrderFromChargeRefunded(event.data.object as Stripe.Charge);
+    } catch (e) {
+      console.error("charge_refunded_sync", e instanceof Error ? e.message : e);
+    }
   }
 
   if (event.type === "checkout.session.expired") {

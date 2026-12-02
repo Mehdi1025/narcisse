@@ -32,6 +32,7 @@ type Order = {
   tracking_token?: string;
   stock_issue?: boolean;
   admin_note?: string | null;
+  shipping_note?: string | null;
   cgv_version?: string | null;
   cgv_accepted_at?: string | null;
   confirmation_email_sent_at?: string | null;
@@ -94,7 +95,14 @@ export default function ShopOrders() {
       method: "PATCH",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, ...(adminNote?.trim() ? { admin_note: adminNote.trim() } : {}) }),
+      body: JSON.stringify({
+        status,
+        ...(status === "shipped" && adminNote?.trim()
+          ? { shipping_note: adminNote.trim() }
+          : adminNote?.trim()
+            ? { admin_note: adminNote.trim() }
+            : {}),
+      }),
     });
     const json = await res.json();
     if (!res.ok) {
@@ -186,7 +194,7 @@ export default function ShopOrders() {
                   type="button"
                   onClick={() => {
                     setDetail(o);
-                    setShippingNote(o.admin_note ?? "");
+                    setShippingNote(o.shipping_note ?? "");
                   }}
                   className="flex w-full flex-wrap items-center justify-between gap-4 p-5 text-left hover:bg-encre/[0.02]"
                 >

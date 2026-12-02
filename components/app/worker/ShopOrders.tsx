@@ -101,7 +101,7 @@ export default function WorkerShopOrders() {
     return shippingOrders.filter((o) => o.status === "paid" || o.status === "preparing");
   }, [shippingOrders, shipTab]);
 
-  const patch = async (order: Order, status: ShopOrderStatus, opts?: { name?: string; adminNote?: string }) => {
+  const patch = async (order: Order, status: ShopOrderStatus, opts?: { name?: string; shippingNote?: string }) => {
     const res = await fetch(`/api/employee/shop/orders/${order.id}`, {
       method: "PATCH",
       credentials: "same-origin",
@@ -109,7 +109,7 @@ export default function WorkerShopOrders() {
       body: JSON.stringify({
         status,
         confirmName: opts?.name,
-        adminNote: opts?.adminNote,
+        shippingNote: opts?.shippingNote,
       }),
     });
     const json = await res.json();
@@ -376,7 +376,7 @@ export default function WorkerShopOrders() {
                 </label>
                 <Button
                   onClick={() =>
-                    patch(detail, "shipped", { adminNote: shippingNote.trim() || undefined })
+                    patch(detail, "shipped", { shippingNote: shippingNote.trim() || undefined })
                   }
                 >
                   Marquer expédiée

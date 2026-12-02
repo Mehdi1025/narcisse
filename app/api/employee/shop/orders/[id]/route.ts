@@ -20,7 +20,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     return NextResponse.json({ error: "Corps invalide" }, { status: 400 });
   }
 
-  const body = json as { status?: string; confirmName?: string; adminNote?: string };
+  const body = json as { status?: string; confirmName?: string; shippingNote?: string };
   const status = body.status as ShopOrderStatus | undefined;
   if (!status || !WORKER_STATUSES.includes(status)) {
     return NextResponse.json({ error: "Statut non autorisé" }, { status: 400 });
@@ -37,7 +37,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     p_order_id: id,
     p_status: status,
     p_confirm_name: body.confirmName?.trim() ?? null,
-    p_admin_note: body.adminNote?.trim() ?? null,
+    p_shipping_note: body.shippingNote?.trim() ?? null,
   });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });

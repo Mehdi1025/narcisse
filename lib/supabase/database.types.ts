@@ -41,7 +41,7 @@ export type ShopOrderStatus =
   | "cancelled"
   | "refunded";
 
-export type ShopPaymentStatus = "pending" | "paid" | "failed" | "refunded";
+export type ShopPaymentStatus = "pending" | "paid" | "refunding" | "failed" | "refunded";
 
 export type FulfillmentType = "pickup" | "shipping";
 
@@ -64,9 +64,11 @@ export type ShopOrderTableRow = {
   total_cents: number;
   currency: string;
   stripe_checkout_session_id: string | null;
+  stripe_payment_intent_id: string | null;
   tracking_token: string;
   paid_at: string | null;
   admin_note: string | null;
+  shipping_note: string | null;
   stock_issue: boolean;
   cgv_version: string | null;
   cgv_accepted_at: string | null;
@@ -170,7 +172,9 @@ export type Database = {
           | "updated_at"
           | "paid_at"
           | "stripe_checkout_session_id"
+          | "stripe_payment_intent_id"
           | "admin_note"
+          | "shipping_note"
           | "stock_issue"
           | "cgv_version"
           | "cgv_accepted_at"
@@ -190,7 +194,9 @@ export type Database = {
           updated_at?: string;
           paid_at?: string | null;
           stripe_checkout_session_id?: string | null;
+          stripe_payment_intent_id?: string | null;
           admin_note?: string | null;
+          shipping_note?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["shop_orders"]["Insert"]>;
         Relationships: [];
@@ -262,7 +268,11 @@ export type Database = {
         Returns: string;
       };
       complete_shop_order_payment: {
-        Args: { p_order_id: string; p_stripe_session_id?: string | null };
+        Args: {
+          p_order_id: string;
+          p_stripe_session_id?: string | null;
+          p_stripe_payment_intent_id?: string | null;
+        };
         Returns: ShopOrderTableRow;
       };
       get_shop_order_by_tracking_token: {
@@ -302,7 +312,7 @@ export type Database = {
           p_order_id: string;
           p_status: ShopOrderStatus;
           p_confirm_name?: string | null;
-          p_admin_note?: string | null;
+          p_shipping_note?: string | null;
         };
         Returns: ShopOrderTableRow;
       };

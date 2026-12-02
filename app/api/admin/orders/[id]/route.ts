@@ -29,8 +29,10 @@ export async function PATCH(request: Request, ctx: Ctx) {
     return NextResponse.json({ error: "Corps invalide" }, { status: 400 });
   }
 
-  const body = json as { status?: string; admin_note?: string; restoreStock?: boolean };
+  const body = json as { status?: string; admin_note?: string; shipping_note?: string; restoreStock?: boolean };
   const note = typeof body.admin_note === "string" ? body.admin_note.trim() || null : undefined;
+  const shippingNote =
+    typeof body.shipping_note === "string" ? body.shipping_note.trim() || null : undefined;
   const restoreStock = body.restoreStock === true;
 
   if (typeof body.status === "string") {
@@ -51,8 +53,14 @@ export async function PATCH(request: Request, ctx: Ctx) {
       return NextResponse.json({ order: { ...result.order, shop_order_lines: lines ?? [] } });
     }
 
-    const patch: { status?: ShopOrderStatus; admin_note?: string | null } = { status: body.status as ShopOrderStatus };
-    if (note !== undefined) patch.admin_note = note;
+    const patch: { status?: ShopOrderStatus; admin_note?: string | null; shipping_note?: string | null } = {
+      status: body.status as ShopOrderStatus,
+    };
+    if (body.status === "shipped" && shippingNote !== undefined) {
+      patch.shipping_note = shippingNote;
+    } else if (note !== undefined) {
+      patch.admin_note = note;
+    }
 
     const { data, error } = await auth.supabase
       .from("shop_orders")

@@ -45,7 +45,7 @@ export async function processOrderCancellation(
     return { order: updated ?? undefined };
   }
 
-  if (order.payment_status === "paid") {
+  if (order.payment_status === "paid" || order.payment_status === "refunding") {
     if (mode === "cancelled") {
       return {
         error:
@@ -53,28 +53,61 @@ export async function processOrderCancellation(
       };
     }
 
+    let claimed = order;
+    if (order.payment_status === "paid") {
+      const { data: c, error: claimErr } = await db
+        .from("shop_orders")
+        .update({ payment_status: "refunding" })
+        .eq("id", orderId)
+        .eq("payment_status", "paid")
+        .select("*")
+        .single();
+      if (claimErr || !c) {
+        return { error: claimErr?.message ?? "Impossible de verrouiller la commande pour remboursement" };
+      }
+      claimed = c;
+    }
+
     const stripe = getStripe();
-    if (stripe && order.stripe_checkout_session_id) {
+    let paymentIntentId = claimed.stripe_payment_intent_id;
+    if (stripe && !paymentIntentId && claimed.stripe_checkout_session_id) {
       try {
-        const session = await stripe.checkout.sessions.retrieve(order.stripe_checkout_session_id);
+        const session = await stripe.checkout.sessions.retrieve(claimed.stripe_checkout_session_id);
         const pi = session.payment_intent;
-        const paymentIntentId = typeof pi === "string" ? pi : pi?.id;
-        if (paymentIntentId) {
-          await stripe.refunds.create({ payment_intent: paymentIntentId });
-        }
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : "Remboursement Stripe impossible";
-        return { error: msg };
+        paymentIntentId = typeof pi === "string" ? pi : pi?.id ?? null;
+      } catch {
+        paymentIntentId = null;
       }
     }
 
+    if (stripe && paymentIntentId) {
+      try {
+        await stripe.refunds.create(
+          { payment_intent: paymentIntentId },
+          { idempotencyKey: `refund-${orderId}` },
+        );
+      } catch (e) {
+        await db.from("shop_orders").update({ payment_status: "paid" }).eq("id", orderId).eq("payment_status", "refunding");
+        const msg = e instanceof Error ? e.message : "Remboursement Stripe impossible";
+        return { error: msg };
+      }
+    } else if (stripe) {
+      await db.from("shop_orders").update({ payment_status: "paid" }).eq("id", orderId).eq("payment_status", "refunding");
+      return { error: "Paiement Stripe introuvable pour cette commande" };
+    }
+
+    let stockIssue = claimed.stock_issue;
+    let stockNote = adminNote;
     const restoreStock = opts?.restoreStock === true;
     if (restoreStock) {
       const { error: stockErr } = await db.rpc("restore_stock_for_paid_order", {
         p_order_id: orderId,
         p_note: "Remboursement commande",
       });
-      if (stockErr) return { error: stockErr.message };
+      if (stockErr) {
+        stockIssue = true;
+        stockNote = [adminNote, `Stock non restauré : ${stockErr.message}`].filter(Boolean).join("\n");
+      }
     }
 
     const { data: updated, error } = await db
@@ -82,13 +115,21 @@ export async function processOrderCancellation(
       .update({
         status: "refunded",
         payment_status: "refunded",
-        admin_note: adminNote,
+        stock_issue: stockIssue,
+        admin_note: stockNote,
+        stripe_payment_intent_id: paymentIntentId ?? claimed.stripe_payment_intent_id,
       })
       .eq("id", orderId)
       .select("*")
       .single();
     if (error) return { error: error.message };
     revalidateShop();
+    if (stockIssue && restoreStock) {
+      return {
+        error: "Remboursement Stripe effectué mais la remise en stock a échoué — vérifier le stock manuellement.",
+        order: updated ?? undefined,
+      };
+    }
     return { order: updated ?? undefined };
   }
 

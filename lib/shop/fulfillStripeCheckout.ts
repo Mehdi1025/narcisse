@@ -41,9 +41,13 @@ export async function fulfillPaidStripeCheckout(full: Stripe.Checkout.Session): 
     return { ok: true, refunded: true };
   }
 
+  const pi = full.payment_intent;
+  const paymentIntentId = typeof pi === "string" ? pi : pi?.id ?? null;
+
   const { error } = await db.rpc("complete_shop_order_payment", {
     p_order_id: orderId,
     p_stripe_session_id: full.id,
+    p_stripe_payment_intent_id: paymentIntentId,
   });
   if (error) {
     console.error("complete_shop_order_payment", error.message);

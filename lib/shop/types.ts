@@ -10,7 +10,7 @@ export type ShopOrderStatus =
   | "cancelled"
   | "refunded";
 
-export type ShopPaymentStatus = "pending" | "paid" | "failed" | "refunded";
+export type ShopPaymentStatus = "pending" | "paid" | "refunding" | "failed" | "refunded";
 
 export type ShopOrderRow = {
   id: string;
@@ -33,6 +33,7 @@ export type ShopOrderRow = {
   stripe_checkout_session_id: string | null;
   paid_at: string | null;
   admin_note: string | null;
+  shipping_note: string | null;
   created_at: string;
   updated_at: string;
 };
