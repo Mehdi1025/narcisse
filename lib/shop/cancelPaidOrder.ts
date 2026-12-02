@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidateShop } from "@/lib/cache/revalidatePublic";
 import { getStripe } from "@/lib/stripe/server";
+import { expireStripeCheckoutSession } from "@/lib/shop/stripeCheckoutSession";
 import type { ShopOrderTableRow } from "@/lib/supabase/database.types";
 
 export type CancelMode = "cancelled" | "refunded";
@@ -22,6 +23,9 @@ export async function processOrderCancellation(
   const adminNote = note?.trim() || order.admin_note;
 
   if (order.payment_status === "pending") {
+    if (order.stripe_checkout_session_id) {
+      await expireStripeCheckoutSession(order.stripe_checkout_session_id);
+    }
     await db.rpc("release_stock_reservation_for_order", {
       p_order_id: orderId,
       p_note: "Annulation avant paiement",

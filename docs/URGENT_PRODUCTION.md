@@ -15,6 +15,7 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 9. `027_rate_limit.sql`
 10. `028_shipping_email_tracking.sql`
 11. `029_worker_shipping_orders.sql` — livraisons sur le dashboard employée
+12. `030_cancel_stripe_race.sql` — annulation admin vs paiement Stripe tardif
 
 ### Vérifications SQL rapides
 
@@ -54,5 +55,6 @@ select column_name from information_schema.columns
 
 ## Stripe
 
-- Webhook : `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_failed`
+- Webhook : `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_failed`, `checkout.session.async_payment_succeeded`
+- Checkout limité à `card` (évite SEPA/virement asynchrone vs réservation 30 min)
 - Activer les e-mails client « Successful payments » en complément (optionnel)

@@ -72,21 +72,24 @@ export async function POST(request: Request) {
     });
   }
 
+  const sessionParams = {
+    mode: "payment" as const,
+    automatic_payment_methods: { enabled: true as const, allow_redirects: "never" as const },
+    customer_email: parsed.customer.email,
+    line_items,
+    expires_at: Math.floor(Date.now() / 1000) + sessionTtlSec,
+    metadata: {
+      order_id: order.id,
+      order_number: order.order_number,
+      tracking_token: order.tracking_token,
+    },
+    success_url: `${origin}/boutique/merci?commande=${encodeURIComponent(order.order_number)}&suivi=${encodeURIComponent(order.tracking_token)}`,
+    cancel_url: `${origin}/boutique/commande?annule=1`,
+  } as Stripe.Checkout.SessionCreateParams;
+
   let session: Stripe.Checkout.Session;
   try {
-    session = await stripe.checkout.sessions.create({
-      mode: "payment",
-      customer_email: parsed.customer.email,
-      line_items,
-      expires_at: Math.floor(Date.now() / 1000) + sessionTtlSec,
-      metadata: {
-        order_id: order.id,
-        order_number: order.order_number,
-        tracking_token: order.tracking_token,
-      },
-      success_url: `${origin}/boutique/merci?commande=${encodeURIComponent(order.order_number)}&suivi=${encodeURIComponent(order.tracking_token)}`,
-      cancel_url: `${origin}/boutique/commande?annule=1`,
-    });
+    session = await stripe.checkout.sessions.create(sessionParams);
   } catch {
     await abortCheckout(order.id, "Échec création session Stripe");
     return NextResponse.json({ error: "Paiement momentanément indisponible, réessayez." }, { status: 502 });

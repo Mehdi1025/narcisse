@@ -48,4 +48,7 @@ Migration : `028_shipping_email_tracking.sql` (`shipped_email_sent_at`, adresse 
 
 ## Stripe (test)
 
-Webhook : `https://<domaine>/api/webhooks/stripe` — événement `checkout.session.completed`.
+Webhook : `https://<domaine>/api/webhooks/stripe` — événements :
+`checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_failed`, `checkout.session.async_payment_succeeded` (secours si un moyen asynchrone est activé côté Stripe).
+
+Checkout : `automatic_payment_methods` avec `allow_redirects: 'never'` (carte, Apple Pay, Google Pay — pas de SEPA/virement différé).

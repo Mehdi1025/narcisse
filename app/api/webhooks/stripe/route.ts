@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidateShop } from "@/lib/cache/revalidatePublic";
-import { sendOrderConfirmationEmail } from "@/lib/email/sendOrderConfirmation";
+import { fulfillPaidStripeCheckout } from "@/lib/shop/fulfillStripeCheckout";
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type Stripe from "stripe";
@@ -48,40 +47,23 @@ export async function POST(request: Request) {
     if (orderId) await releasePendingOrder(orderId, "Paiement Stripe échoué ou abandonné");
   }
 
-  if (event.type === "checkout.session.completed") {
+  if (
+    event.type === "checkout.session.completed" ||
+    event.type === "checkout.session.async_payment_succeeded"
+  ) {
     const session = event.data.object as Stripe.Checkout.Session;
-    const orderId = session.metadata?.order_id;
-    if (!orderId) return NextResponse.json({ received: true });
-
     const full = await stripe.checkout.sessions.retrieve(session.id);
-    if (full.payment_status !== "paid") {
+    const result = await fulfillPaidStripeCheckout(full);
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    if (event.type === "checkout.session.completed" && full.payment_status !== "paid") {
       return NextResponse.json({ received: true, skipped: "payment_not_paid" });
     }
-
-    const db = createAdminClient();
-    const { data: order } = await db.from("shop_orders").select("total_cents, payment_status").eq("id", orderId).single();
-    if (!order) {
-      return NextResponse.json({ error: "Commande inconnue" }, { status: 400 });
-    }
-    if (full.amount_total != null && order.total_cents !== full.amount_total) {
-      console.error("stripe_amount_mismatch", orderId, order.total_cents, full.amount_total);
-      return NextResponse.json({ error: "Montant incohérent" }, { status: 400 });
-    }
-
-    const { error } = await db.rpc("complete_shop_order_payment", {
-      p_order_id: orderId,
-      p_stripe_session_id: full.id,
+    return NextResponse.json({
+      received: true,
+      ...(result.refunded ? { refunded: true } : {}),
     });
-    if (error) {
-      console.error("complete_shop_order_payment", error.message);
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-    revalidateShop();
-    try {
-      await sendOrderConfirmationEmail(orderId);
-    } catch (e) {
-      console.error("order_confirmation_email", e instanceof Error ? e.message : e);
-    }
   }
 
   return NextResponse.json({ received: true });

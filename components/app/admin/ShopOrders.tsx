@@ -266,6 +266,11 @@ export default function ShopOrders() {
                 Renvoyer l&apos;e-mail
               </Button>
             )}
+            {detail.status === "pending_payment" && detail.payment_status === "pending" && (
+              <Button variant="danger" onClick={() => setStatus(detail, "cancelled")}>
+                Annuler (paiement en attente)
+              </Button>
+            )}
             {detail.status !== "cancelled" && detail.payment_status === "paid" && (
               <Button variant="danger" onClick={() => setStatus(detail, "cancelled")}>
                 Annuler
