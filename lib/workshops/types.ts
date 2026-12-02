@@ -1,10 +1,10 @@
 export type WorkshopStatus = "draft" | "pending" | "published" | "rejected" | "cancelled";
-export type RegistrationStatus = "registered" | "waitlist" | "cancelled" | "attended";
+export type RegistrationStatus = "registered" | "waitlist" | "cancelled" | "attended" | "pending_payment";
 
 /** Champs exposés sur /ateliers (pas de données internes admin). */
 export type PublishedWorkshop = Pick<
   WorkshopRow,
-  "id" | "title" | "description" | "starts_at" | "ends_at" | "capacity" | "location" | "status"
+  "id" | "title" | "description" | "starts_at" | "ends_at" | "capacity" | "location" | "status" | "price_cents"
 >;
 
 export type WorkshopRow = {
@@ -16,6 +16,7 @@ export type WorkshopRow = {
   ends_at: string;
   capacity: number;
   location: string;
+  price_cents: number;
   status: WorkshopStatus;
   admin_note: string | null;
   published_at: string | null;
@@ -41,4 +42,5 @@ export type WorkshopInput = {
   ends_at: string;
   capacity: number;
   location?: string;
+  price_cents?: number;
 };

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { legalLinks } from "@/content/legal";
 import type { PublishedWorkshop } from "@/lib/workshops/types";
+import { formatWorkshopPrice } from "@/lib/workshops/parsePrice";
 import Header from "@/components/sections/Header";
 import Footer from "@/components/sections/Footer";
 import Ready from "@/components/providers/Ready";
@@ -28,6 +29,10 @@ export default function AteliersPublic({ workshops }: { workshops: PublishedWork
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Inscription impossible");
+      if (typeof json.checkoutUrl === "string") {
+        window.location.href = json.checkoutUrl;
+        return;
+      }
       const st = json.result?.status;
       setMsg(st === "waitlist" ? `Inscription en liste d'attente (position ${json.result?.waitlist_position ?? "—"}).` : "Votre place est confirmée. À bientôt chez Narcisse.");
       setForm({ full_name: "", email: "", phone: "" });
@@ -66,6 +71,10 @@ export default function AteliersPublic({ workshops }: { workshops: PublishedWork
                       <dt className="app-label">Lieu</dt>
                       <dd>{w.location}</dd>
                     </div>
+                    <div>
+                      <dt className="app-label">Tarif</dt>
+                      <dd>{formatWorkshopPrice(w.price_cents ?? 0)}</dd>
+                    </div>
                   </dl>
                   <button type="button" className="btn btn-fill mt-8" onClick={() => { setSel(w); setMsg(null); setErr(null); }}>
                     <span className="btn-label">Réserver une place</span>
@@ -83,7 +92,14 @@ export default function AteliersPublic({ workshops }: { workshops: PublishedWork
         <div className="fixed inset-0 z-[80] grid place-items-center bg-encre/50 p-4 backdrop-blur-sm" role="dialog" aria-modal>
           <div className="w-full max-w-md rounded-3xl bg-papier p-8 shadow-xl">
             <h3 className="font-serif text-[26px]">Inscription</h3>
-            <p className="mt-2 text-[14px] text-gris/70">{sel.title}</p>
+            <p className="mt-2 text-[14px] text-gris/70">
+              {sel.title}
+              {(sel.price_cents ?? 0) > 0 && (
+                <span className="mt-1 block font-medium text-encre">
+                  Paiement en ligne : {formatWorkshopPrice(sel.price_cents)}
+                </span>
+              )}
+            </p>
             {msg && <p className="mt-4 text-[13px] text-sauge-fonce">{msg}</p>}
             {err && <p className="mt-4 text-[13px] text-bordeaux">{err}</p>}
             {!msg && (
@@ -99,7 +115,9 @@ export default function AteliersPublic({ workshops }: { workshops: PublishedWork
                   . Merci de ne pas indiquer d&apos;information de santé.
                 </p>
                 <button type="button" className="btn btn-fill w-full" disabled={pending} onClick={register}>
-                  <span className="btn-label">{pending ? "Envoi…" : "Confirmer"}</span>
+                  <span className="btn-label">
+                    {pending ? "Redirection…" : (sel.price_cents ?? 0) > 0 ? "Payer et confirmer" : "Confirmer"}
+                  </span>
                 </button>
               </div>
             )}

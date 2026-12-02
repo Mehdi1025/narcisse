@@ -99,6 +99,7 @@ export type WorkshopTableRow = {
   ends_at: string;
   capacity: number;
   location: string;
+  price_cents: number;
   status: string;
   admin_note: string | null;
   published_at: string | null;
@@ -114,6 +115,8 @@ export type WorkshopRegistrationTableRow = {
   phone: string | null;
   status: string;
   waitlist_position: number | null;
+  stripe_checkout_session_id: string | null;
+  paid_at: string | null;
   created_at: string;
 };
 
@@ -252,8 +255,20 @@ export type Database = {
         Returns: { role: AppRole; worker_id: string | null }[];
       };
       register_for_workshop: {
-        Args: { p_workshop_id: string; p_full_name: string; p_email: string; p_phone: string | null };
+        Args: { p_workshop_id: string; p_full_name: string; p_email: string; p_phone?: string | null };
         Returns: Record<string, unknown>;
+      };
+      start_paid_workshop_registration: {
+        Args: { p_workshop_id: string; p_full_name: string; p_email: string; p_phone?: string | null };
+        Returns: Record<string, unknown>;
+      };
+      confirm_workshop_registration_payment: {
+        Args: { p_registration_id: string; p_stripe_session_id?: string | null };
+        Returns: Record<string, unknown>;
+      };
+      cancel_workshop_registration_pending: {
+        Args: { p_registration_id: string };
+        Returns: void;
       };
       admin_list_workshops: {
         Args: Record<string, never>;

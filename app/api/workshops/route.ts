@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { requireEmployee } from "@/lib/auth/requireEmployee";
 import type { WorkshopInput } from "@/lib/workshops/types";
+import { eurosToCents } from "@/lib/workshops/parsePrice";
 
 function parseInput(body: unknown): WorkshopInput | null {
   if (!body || typeof body !== "object") return null;
@@ -13,6 +14,10 @@ function parseInput(body: unknown): WorkshopInput | null {
   if (!starts_at || !ends_at || new Date(ends_at) <= new Date(starts_at)) return null;
   const capacity = typeof o.capacity === "number" ? o.capacity : Number(o.capacity);
   if (!Number.isFinite(capacity) || capacity < 1 || capacity > 200) return null;
+  const priceRaw = o.price_euros ?? o.price_cents;
+  const price_cents = eurosToCents(priceRaw);
+  if (price_cents === null) return null;
+
   return {
     title,
     description: typeof o.description === "string" ? o.description.trim() : "",
@@ -20,6 +25,7 @@ function parseInput(body: unknown): WorkshopInput | null {
     ends_at,
     capacity: Math.round(capacity),
     location: typeof o.location === "string" && o.location.trim() ? o.location.trim() : "Narcisse",
+    price_cents,
   };
 }
 
@@ -76,6 +82,7 @@ export async function POST(request: Request) {
       ends_at: input.ends_at,
       capacity: input.capacity,
       location: input.location ?? "Narcisse",
+      price_cents: input.price_cents ?? 0,
       proposed_by: emp.workerId,
       status: "draft",
     })

@@ -1,0 +1,4 @@
+-- OBSOLÈTE — ne pas exécuter en un bloc (erreur enum PostgreSQL 55P04).
+-- Utiliser à la place :
+--   1) 032_workshop_paid_registration_enum.sql  (Run seul)
+--   2) 033_workshop_paid_registration.sql

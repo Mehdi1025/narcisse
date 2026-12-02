@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { WorkerId } from "@/lib/app/types";
 import type { WorkshopRegistrationRow, WorkshopRow, WorkshopStatus } from "@/lib/workshops/types";
+import { formatWorkshopPrice } from "@/lib/workshops/parsePrice";
 import { useToast } from "@/lib/app/store";
 import { Button, Card, Empty, Field, Modal, cx } from "../ui";
 
@@ -14,7 +15,15 @@ const STATUS: Record<WorkshopStatus, string> = {
   cancelled: "Annulé",
 };
 
-type Form = { title: string; description: string; starts_at: string; ends_at: string; capacity: string; location: string };
+type Form = {
+  title: string;
+  description: string;
+  starts_at: string;
+  ends_at: string;
+  capacity: string;
+  location: string;
+  price_euros: string;
+};
 
 const emptyForm = (): Form => ({
   title: "",
@@ -23,7 +32,13 @@ const emptyForm = (): Form => ({
   ends_at: "",
   capacity: "12",
   location: "Narcisse",
+  price_euros: "0",
 });
+
+function priceEurosFromCents(cents: number): string {
+  if (cents <= 0) return "0";
+  return (cents / 100).toFixed(2).replace(/\.?0+$/, "");
+}
 
 export default function Workshops({ me }: { me: WorkerId }) {
   const toast = useToast();
@@ -72,6 +87,7 @@ export default function Workshops({ me }: { me: WorkerId }) {
       ends_at: w.ends_at.slice(0, 16),
       capacity: String(w.capacity),
       location: w.location,
+      price_euros: priceEurosFromCents(w.price_cents ?? 0),
     });
     setEditing(w);
     setCreating(false);
@@ -89,6 +105,7 @@ export default function Workshops({ me }: { me: WorkerId }) {
         capacity: Number(form.capacity),
         starts_at: new Date(form.starts_at).toISOString(),
         ends_at: new Date(form.ends_at).toISOString(),
+        price_euros: form.price_euros,
       };
       const isEdit = Boolean(editing);
       const res = await fetch(isEdit ? `/api/workshops/${editing!.id}` : "/api/workshops", {
@@ -159,7 +176,7 @@ export default function Workshops({ me }: { me: WorkerId }) {
                 <div className="min-w-0">
                   <p className="font-medium">{w.title}</p>
                   <p className="mt-1 text-[12.5px] text-encre/55">
-                    {new Date(w.starts_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })} · {w.capacity} places · {w.location}
+                    {new Date(w.starts_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })} · {w.capacity} places · {w.location} · {formatWorkshopPrice(w.price_cents ?? 0)}
                   </p>
                   <p className="mt-2 text-[12px]">
                     <span className={cx("rounded-full px-2 py-0.5", w.status === "published" ? "bg-sauge/20 text-sauge-fonce" : w.status === "pending" ? "bg-rose/30 text-encre" : "bg-encre/5 text-encre/60")}>
@@ -198,6 +215,17 @@ export default function Workshops({ me }: { me: WorkerId }) {
               <Field label="Nombre de places"><input type="number" min={1} className="app-input" value={form.capacity} onChange={(e) => setForm((f) => ({ ...f, capacity: e.target.value }))} /></Field>
               <Field label="Lieu"><input className="app-input" value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} /></Field>
             </div>
+            <Field label="Tarif (€ TTC par participant)">
+              <input
+                type="text"
+                inputMode="decimal"
+                className="app-input max-w-[12rem]"
+                placeholder="0 = gratuit"
+                value={form.price_euros}
+                onChange={(e) => setForm((f) => ({ ...f, price_euros: e.target.value }))}
+              />
+              <p className="mt-1 text-[12px] text-encre/55">0 € : inscription sans paiement. Sinon le public paie sur Stripe avant confirmation.</p>
+            </Field>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => { setCreating(false); setEditing(null); }} disabled={saving}>Annuler</Button>
               <Button onClick={save} disabled={saving}>{saving ? "…" : "Enregistrer"}</Button>
@@ -229,7 +257,15 @@ function RegList({ rows, capacity }: { rows: WorkshopRegistrationRow[]; capacity
               <span className="block text-encre/50">{r.email}</span>
             </span>
             <span className="text-encre/55">
-              {r.status === "waitlist" ? `Liste d'attente #${r.waitlist_position}` : r.status === "attended" ? "Présent·e" : r.status === "registered" ? "Inscrit·e" : r.status}
+              {r.status === "waitlist"
+                ? `Liste d'attente #${r.waitlist_position}`
+                : r.status === "attended"
+                  ? "Présent·e"
+                  : r.status === "registered"
+                    ? "Inscrit·e"
+                    : r.status === "pending_payment"
+                      ? "Paiement en cours"
+                      : r.status}
             </span>
           </li>
         ))}

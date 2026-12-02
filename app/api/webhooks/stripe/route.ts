@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { fulfillPaidStripeCheckout } from "@/lib/shop/fulfillStripeCheckout";
 import { syncOrderFromChargeRefunded } from "@/lib/shop/syncStripeRefund";
+import { fulfillPaidWorkshopCheckout, isWorkshopCheckoutSession } from "@/lib/workshops/fulfillWorkshopCheckout";
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type Stripe from "stripe";
@@ -15,6 +16,13 @@ async function releasePendingOrder(orderId: string, note: string) {
     .update({ status: "cancelled", payment_status: "failed" })
     .eq("id", orderId)
     .eq("payment_status", "pending");
+}
+
+async function cancelWorkshopCheckout(session: Stripe.Checkout.Session) {
+  const id = session.metadata?.workshop_registration_id;
+  if (!id) return;
+  const db = createAdminClient();
+  await db.rpc("cancel_workshop_registration_pending", { p_registration_id: id });
 }
 
 export async function POST(request: Request) {
@@ -46,14 +54,22 @@ export async function POST(request: Request) {
 
   if (event.type === "checkout.session.expired") {
     const session = event.data.object as Stripe.Checkout.Session;
-    const orderId = session.metadata?.order_id;
-    if (orderId) await releasePendingOrder(orderId, "Session Stripe expirée");
+    if (isWorkshopCheckoutSession(session)) {
+      await cancelWorkshopCheckout(session);
+    } else {
+      const orderId = session.metadata?.order_id;
+      if (orderId) await releasePendingOrder(orderId, "Session Stripe expirée");
+    }
   }
 
   if (event.type === "checkout.session.async_payment_failed") {
     const session = event.data.object as Stripe.Checkout.Session;
-    const orderId = session.metadata?.order_id;
-    if (orderId) await releasePendingOrder(orderId, "Paiement Stripe échoué ou abandonné");
+    if (isWorkshopCheckoutSession(session)) {
+      await cancelWorkshopCheckout(session);
+    } else {
+      const orderId = session.metadata?.order_id;
+      if (orderId) await releasePendingOrder(orderId, "Paiement Stripe échoué ou abandonné");
+    }
   }
 
   if (
@@ -62,6 +78,18 @@ export async function POST(request: Request) {
   ) {
     const session = event.data.object as Stripe.Checkout.Session;
     const full = await stripe.checkout.sessions.retrieve(session.id);
+
+    if (isWorkshopCheckoutSession(full)) {
+      const result = await fulfillPaidWorkshopCheckout(full);
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: result.status });
+      }
+      if (event.type === "checkout.session.completed" && full.payment_status !== "paid") {
+        return NextResponse.json({ received: true, skipped: "payment_not_paid" });
+      }
+      return NextResponse.json({ received: true });
+    }
+
     const result = await fulfillPaidStripeCheckout(full);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });

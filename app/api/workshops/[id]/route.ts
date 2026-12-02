@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { requireEmployee } from "@/lib/auth/requireEmployee";
 import { revalidateWorkshops } from "@/lib/cache/revalidatePublic";
+import { eurosToCents } from "@/lib/workshops/parsePrice";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -21,6 +22,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     ends_at?: string;
     capacity?: number;
     location?: string;
+    price_cents?: number;
     status?: string;
   } = {};
 
@@ -33,6 +35,11 @@ export async function PATCH(request: Request, ctx: Ctx) {
     if (Number.isFinite(n) && n >= 1 && n <= 200) patch.capacity = Math.round(n);
   }
   if (typeof body.location === "string") patch.location = body.location.trim();
+  if (body.price_euros != null || body.price_cents != null) {
+    const c = eurosToCents(body.price_euros ?? body.price_cents);
+    if (c === null) return NextResponse.json({ error: "Tarif invalide" }, { status: 400 });
+    patch.price_cents = c;
+  }
 
   const admin = await requireAdmin();
   if (!("error" in admin)) {

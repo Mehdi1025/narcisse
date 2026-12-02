@@ -2,7 +2,7 @@
 
 ## Parcours
 
-1. **Travailleuse** (`/dashboard` → **Ateliers**) : crée un brouillon (titre, description, dates, places, lieu) → **Envoyer à l'admin**.
+1. **Travailleuse** (`/dashboard` → **Ateliers**) : crée un brouillon (titre, description, dates, places, lieu, **tarif €**) → **Envoyer à l'admin**. Tarif 0 € = inscription gratuite ; sinon paiement Stripe avant confirmation.
 2. **Admin** (`/admin` → **Événements**) : filtre **À valider** → **Publier sur le site** ou **Refuser** (note optionnelle).
 3. **Public** : `/ateliers` — liste des ateliers publiés → **Réserver une place** (inscription ou liste d'attente si complet).
 4. **Jour J** : admin (ou travailleuse sur ses ateliers publiés) → inscriptions → **Présent·e**.
@@ -31,9 +31,11 @@ Exécuter dans l’ordre : `010_workshops.sql`, `011_workshops_grants.sql`, `012
 | `PATCH /api/admin/workshops/registrations/[id]` | présence |
 | `POST /api/public/workshops/[id]/register` | anonyme |
 
+Migrations **`032_workshop_paid_registration_enum.sql`** puis **`033_workshop_paid_registration.sql`** : `price_cents`, `pending_payment`, webhook Stripe (`metadata.kind = workshop`).
+
 ## Évolutions possibles
 
 - E-mails de confirmation
+- Liste d'attente pour ateliers payants
 - Promotion automatique depuis la liste d'attente
 - Export CSV des présences
-- Lien depuis la landing (#sante-sociale)
