@@ -46,6 +46,10 @@ export default function ShopOrders() {
   const [detail, setDetail] = useState<Order | null>(null);
   const [stockOnly, setStockOnly] = useState(false);
   const [shippingNote, setShippingNote] = useState("");
+  const [refundConfirm, setRefundConfirm] = useState<Order | null>(null);
+  const [restoreStockOnRefund, setRestoreStockOnRefund] = useState(false);
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [pendingCancelConfirm, setPendingCancelConfirm] = useState<Order | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -117,6 +121,37 @@ export default function ShopOrders() {
   };
 
   const shown = stockOnly ? orders.filter((o) => o.stock_issue) : orders;
+
+  const suggestRestoreStock = (o: Order) => !["delivered", "shipped", "ready_pickup"].includes(o.status);
+
+  const openRefundConfirm = (order: Order) => {
+    setRefundConfirm(order);
+    setRestoreStockOnRefund(suggestRestoreStock(order));
+  };
+
+  const submitRefund = async () => {
+    if (!refundConfirm) return;
+    setRefundBusy(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${refundConfirm.id}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "refunded", restoreStock: restoreStockOnRefund }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast(json.error ?? "Remboursement impossible");
+        return;
+      }
+      toast("Remboursement effectué");
+      setRefundConfirm(null);
+      setDetail(null);
+      await load();
+    } finally {
+      setRefundBusy(false);
+    }
+  };
 
   return (
   <>
@@ -267,15 +302,79 @@ export default function ShopOrders() {
               </Button>
             )}
             {detail.status === "pending_payment" && detail.payment_status === "pending" && (
-              <Button variant="danger" onClick={() => setStatus(detail, "cancelled")}>
+              <Button variant="danger" onClick={() => setPendingCancelConfirm(detail)}>
                 Annuler (paiement en attente)
               </Button>
             )}
-            {detail.status !== "cancelled" && detail.payment_status === "paid" && (
-              <Button variant="danger" onClick={() => setStatus(detail, "cancelled")}>
-                Annuler
-              </Button>
-            )}
+            {detail.payment_status === "paid" &&
+              detail.status !== "cancelled" &&
+              detail.status !== "refunded" && (
+                <Button variant="danger" onClick={() => openRefundConfirm(detail)}>
+                  Rembourser…
+                </Button>
+              )}
+          </div>
+        </Modal>
+      )}
+
+      {pendingCancelConfirm && (
+        <Modal
+          open
+          title="Annuler la commande ?"
+          onClose={() => setPendingCancelConfirm(null)}
+        >
+          <p className="text-[14px] leading-relaxed text-encre/70">
+            <strong>{pendingCancelConfirm.order_number}</strong> — la session Stripe sera fermée et le stock réservé sera libéré.
+            Aucun paiement ne sera possible après confirmation.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Button variant="soft" onClick={() => setPendingCancelConfirm(null)}>
+              Revenir
+            </Button>
+            <Button
+              variant="danger"
+              onClick={async () => {
+                const o = pendingCancelConfirm;
+                setPendingCancelConfirm(null);
+                await setStatus(o, "cancelled");
+              }}
+            >
+              Confirmer l&apos;annulation
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {refundConfirm && (
+        <Modal open title="Confirmer le remboursement" onClose={() => !refundBusy && setRefundConfirm(null)} wide>
+          <p className="text-[14px] text-encre/70">
+            Commande <strong>{refundConfirm.order_number}</strong> — {refundConfirm.customer_name}
+          </p>
+          <p className="mt-4 font-serif text-3xl text-bordeaux">{formatPrice(refundConfirm.total_cents)}</p>
+          <p className="mt-2 text-[13px] text-encre/55">
+            Un remboursement Stripe sera déclenché pour ce montant. Cette action est irréversible.
+          </p>
+          {["delivered", "shipped", "ready_pickup"].includes(refundConfirm.status) && (
+            <p className="mt-3 rounded-xl border border-bordeaux/20 bg-bordeaux/5 px-4 py-3 text-[13px] text-bordeaux">
+              La commande est déjà remise, expédiée ou prête au retrait — vérifiez que les produits ne sont plus chez la cliente avant de remettre du stock.
+            </p>
+          )}
+          <label className="mt-4 flex cursor-pointer items-start gap-3 text-[13px] text-encre/80">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={restoreStockOnRefund}
+              onChange={(e) => setRestoreStockOnRefund(e.target.checked)}
+            />
+            <span>Remettre les articles en stock en ligne après le remboursement</span>
+          </label>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Button variant="soft" disabled={refundBusy} onClick={() => setRefundConfirm(null)}>
+              Annuler
+            </Button>
+            <Button variant="danger" disabled={refundBusy} onClick={submitRefund}>
+              {refundBusy ? "Remboursement…" : `Confirmer le remboursement de ${formatPrice(refundConfirm.total_cents)}`}
+            </Button>
           </div>
         </Modal>
       )}

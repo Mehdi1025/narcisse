@@ -10,7 +10,7 @@ export type CancelMode = "cancelled" | "refunded";
 export async function processOrderCancellation(
   orderId: string,
   mode: CancelMode,
-  note?: string,
+  opts?: { note?: string; restoreStock?: boolean },
 ): Promise<{ error?: string; order?: ShopOrderTableRow }> {
   const db = createAdminClient();
   const { data: order, error: loadErr } = await db.from("shop_orders").select("*").eq("id", orderId).single();
@@ -20,7 +20,7 @@ export async function processOrderCancellation(
     return { order };
   }
 
-  const adminNote = note?.trim() || order.admin_note;
+  const adminNote = opts?.note?.trim() || order.admin_note;
 
   if (order.payment_status === "pending") {
     if (order.stripe_checkout_session_id) {
@@ -46,6 +46,13 @@ export async function processOrderCancellation(
   }
 
   if (order.payment_status === "paid") {
+    if (mode === "cancelled") {
+      return {
+        error:
+          "Commande déjà payée — utilisez « Rembourser » (avec confirmation). L’annulation simple concerne les commandes en attente de paiement.",
+      };
+    }
+
     const stripe = getStripe();
     if (stripe && order.stripe_checkout_session_id) {
       try {
@@ -61,16 +68,19 @@ export async function processOrderCancellation(
       }
     }
 
-    const { error: stockErr } = await db.rpc("restore_stock_for_paid_order", {
-      p_order_id: orderId,
-      p_note: mode === "refunded" ? "Remboursement" : "Annulation commande payée",
-    });
-    if (stockErr) return { error: stockErr.message };
+    const restoreStock = opts?.restoreStock === true;
+    if (restoreStock) {
+      const { error: stockErr } = await db.rpc("restore_stock_for_paid_order", {
+        p_order_id: orderId,
+        p_note: "Remboursement commande",
+      });
+      if (stockErr) return { error: stockErr.message };
+    }
 
     const { data: updated, error } = await db
       .from("shop_orders")
       .update({
-        status: mode,
+        status: "refunded",
         payment_status: "refunded",
         admin_note: adminNote,
       })

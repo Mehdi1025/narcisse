@@ -29,8 +29,9 @@ export async function PATCH(request: Request, ctx: Ctx) {
     return NextResponse.json({ error: "Corps invalide" }, { status: 400 });
   }
 
-  const body = json as { status?: string; admin_note?: string };
+  const body = json as { status?: string; admin_note?: string; restoreStock?: boolean };
   const note = typeof body.admin_note === "string" ? body.admin_note.trim() || null : undefined;
+  const restoreStock = body.restoreStock === true;
 
   if (typeof body.status === "string") {
     if (!ALLOWED.includes(body.status as ShopOrderStatus)) {
@@ -41,7 +42,10 @@ export async function PATCH(request: Request, ctx: Ctx) {
     const prev = before?.status;
 
     if (body.status === "cancelled" || body.status === "refunded") {
-      const result = await processOrderCancellation(id, body.status, note ?? undefined);
+      const result = await processOrderCancellation(id, body.status as "cancelled" | "refunded", {
+        note: note ?? undefined,
+        restoreStock: body.status === "refunded" ? restoreStock : undefined,
+      });
       if (result.error) return NextResponse.json({ error: result.error }, { status: 400 });
       const { data: lines } = await auth.supabase.from("shop_order_lines").select("*").eq("order_id", id);
       return NextResponse.json({ order: { ...result.order, shop_order_lines: lines ?? [] } });
