@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidateShop } from "@/lib/cache/revalidatePublic";
 import { getStripe } from "@/lib/stripe/server";
+import { appendAdminNote } from "@/lib/shop/appendAdminNote";
 import { expireStripeCheckoutSession } from "@/lib/shop/stripeCheckoutSession";
 import type { ShopOrderTableRow } from "@/lib/supabase/database.types";
 
@@ -24,7 +25,12 @@ export async function processOrderCancellation(
 
   if (order.payment_status === "pending") {
     if (order.stripe_checkout_session_id) {
-      await expireStripeCheckoutSession(order.stripe_checkout_session_id);
+      try {
+        await expireStripeCheckoutSession(order.stripe_checkout_session_id);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : "Impossible de fermer la session Stripe";
+        return { error: msg };
+      }
     }
     await db.rpc("release_stock_reservation_for_order", {
       p_order_id: orderId,
@@ -106,15 +112,18 @@ export async function processOrderCancellation(
       });
       if (stockErr) {
         stockIssue = true;
-        stockNote = [adminNote, `Stock non restauré : ${stockErr.message}`].filter(Boolean).join("\n");
+        stockNote = appendAdminNote(adminNote, "Stock à remettre manuellement");
+        stockNote = appendAdminNote(stockNote, `Stock non restauré : ${stockErr.message}`);
       }
     }
 
+    const refundedAt = new Date().toISOString();
     const { data: updated, error } = await db
       .from("shop_orders")
       .update({
         status: "refunded",
         payment_status: "refunded",
+        refunded_at: refundedAt,
         stock_issue: stockIssue,
         admin_note: stockNote,
         stripe_payment_intent_id: paymentIntentId ?? claimed.stripe_payment_intent_id,
@@ -124,12 +133,6 @@ export async function processOrderCancellation(
       .single();
     if (error) return { error: error.message };
     revalidateShop();
-    if (stockIssue && restoreStock) {
-      return {
-        error: "Remboursement Stripe effectué mais la remise en stock a échoué — vérifier le stock manuellement.",
-        order: updated ?? undefined,
-      };
-    }
     return { order: updated ?? undefined };
   }
 

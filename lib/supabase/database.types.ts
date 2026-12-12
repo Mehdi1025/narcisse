@@ -75,6 +75,7 @@ export type ShopOrderTableRow = {
   confirmation_email_sent_at: string | null;
   pickup_ready_email_sent_at: string | null;
   shipped_email_sent_at: string | null;
+  refunded_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -258,6 +259,7 @@ export type Database = {
           | "confirmation_email_sent_at"
           | "pickup_ready_email_sent_at"
           | "shipped_email_sent_at"
+          | "refunded_at"
         > & {
           id?: string;
           tracking_token?: string;
@@ -267,6 +269,7 @@ export type Database = {
           confirmation_email_sent_at?: string | null;
           pickup_ready_email_sent_at?: string | null;
           shipped_email_sent_at?: string | null;
+          refunded_at?: string | null;
           created_at?: string;
           updated_at?: string;
           paid_at?: string | null;
