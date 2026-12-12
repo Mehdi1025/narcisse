@@ -1,6 +1,7 @@
 "use client";
 // Tâches / indispos : démo locale. Réservations salon : API `/api/reservations`.
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { fetchSalonCatalog } from "./catalogApi";
 import {
   apiAssignReservation,
   apiCreateReservation,
@@ -9,7 +10,7 @@ import {
 } from "./reservationsApi";
 import { canTake, fmtShort, impactedBy, serviceOf, workerName } from "./rules";
 import { createSeed, STATE_VERSION } from "./seed";
-import type { AppState, Client, Priority, Profile, Reservation, Task, WorkerId } from "./types";
+import type { AppState, Client, Priority, Profile, Reservation, Service, Task, Worker, WorkerId } from "./types";
 
 const KEY = "narcisse-demo-state";
 const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 9)}`;
@@ -40,6 +41,7 @@ export type Action =
   | { type: "incident"; by: WorkerId; text: string }
   | { type: "readAll"; to: Profile }
   | { type: "mergeReservations"; reservations: Reservation[]; clients: Client[] }
+  | { type: "mergeCatalog"; workers: Worker[]; services: Service[] }
   | { type: "replace"; state: AppState }
   | { type: "reset" };
 
@@ -63,6 +65,8 @@ function reducer(s: AppState, a: Action): AppState {
       for (const c of a.clients) clientMap.set(c.id, c);
       return { ...s, reservations: a.reservations, clients: [...clientMap.values()] };
     }
+    case "mergeCatalog":
+      return { ...s, workers: a.workers, services: a.services };
     case "publishTask": {
       const t: Task = { ...a.task, id: uid("t"), status: "disponible", assignee: null, createdAt: now() };
       let n: AppState = { ...s, tasks: [t, ...s.tasks] };
@@ -167,6 +171,7 @@ type Ctx = {
   state: AppState;
   dispatch: (a: Action) => void | Promise<void>;
   refreshReservations: () => Promise<void>;
+  refreshCatalog: () => Promise<void>;
 };
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -189,9 +194,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [applyReservations]);
 
+  const refreshCatalog = useCallback(async () => {
+    try {
+      const { workers, services } = await fetchSalonCatalog();
+      skipSave.current = true;
+      dispatchRaw({ type: "mergeCatalog", workers, services });
+    } catch (e) {
+      console.error("catalog_sync", e instanceof Error ? e.message : e);
+    }
+  }, []);
+
   useEffect(() => {
-    void refreshReservations();
-  }, [refreshReservations]);
+    void Promise.all([refreshReservations(), refreshCatalog()]);
+  }, [refreshReservations, refreshCatalog]);
 
   useEffect(() => {
     if (skipSave.current) {
@@ -279,7 +294,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [refreshReservations],
   );
 
-  const value = useMemo(() => ({ state, dispatch, refreshReservations }), [state, dispatch, refreshReservations]);
+  const value = useMemo(
+    () => ({ state, dispatch, refreshReservations, refreshCatalog }),
+    [state, dispatch, refreshReservations, refreshCatalog],
+  );
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }
 

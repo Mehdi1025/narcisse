@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyCronRequest } from "@/lib/cron/verifyCronSecret";
+import { runSalonReminders } from "@/lib/salon/runSalonReminders";
 import { runWorkshopReminders } from "@/lib/workshops/runWorkshopReminders";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
   }
 
-  const result = await runWorkshopReminders();
-  return NextResponse.json({ ok: true, ...result });
+  const [workshops, salon] = await Promise.all([runWorkshopReminders(), runSalonReminders()]);
+  return NextResponse.json({ ok: true, workshops, salon });
 }

@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { legalLinks } from "@/content/legal";
+import { fetchPublicSalonWorkers, type PublicWorkerOption } from "@/lib/app/catalogApi";
 import type { WorkerId } from "@/lib/app/types";
+import { salonCancellationShort } from "@/lib/salon/cancellationNotice";
 import Header from "@/components/sections/Header";
 import Footer from "@/components/sections/Footer";
 import Ready from "@/components/providers/Ready";
@@ -16,13 +18,8 @@ const POLE: Record<string, string> = {
   sociale: "Santé sociale",
 };
 
-const PREF: { id: WorkerId | ""; label: string }[] = [
-  { id: "", label: "Sans préférence" },
-  { id: "lina", label: "Lina" },
-  { id: "t2", label: "Travailleuse 2" },
-];
-
 export default function ReserverPublic() {
+  const [workers, setWorkers] = useState<PublicWorkerOption[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [serviceId, setServiceId] = useState("");
   const [date, setDate] = useState("");
@@ -35,9 +32,14 @@ export default function ReserverPublic() {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    fetch("/api/public/salon/services")
-      .then((r) => r.json())
-      .then((j) => setServices(j.services ?? []))
+    Promise.all([
+      fetch("/api/public/salon/services").then((r) => r.json()),
+      fetchPublicSalonWorkers().catch(() => [] as PublicWorkerOption[]),
+    ])
+      .then(([svcJson, workerList]) => {
+        setServices(svcJson.services ?? []);
+        setWorkers(workerList);
+      })
       .catch(() => setErr("Impossible de charger les prestations"));
   }, []);
 
@@ -107,6 +109,10 @@ export default function ReserverPublic() {
               <p className="mt-3 text-[15px] text-gris/85">
                 Votre demande est enregistrée. Consultez votre boîte mail ; notre équipe vous confirmera le rendez-vous si une affectation était encore nécessaire.
               </p>
+              <p className="mt-4 text-[13px] text-gris/70">{salonCancellationShort()}</p>
+              <Link href="/reserver/annuler" className="mt-2 inline-block text-[13px] text-bordeaux underline-offset-2 hover:underline">
+                Modifier ou annuler
+              </Link>
               <Link href="/" className="btn btn-soft mt-8 inline-flex">
                 <span className="btn-label">Retour à l&apos;accueil</span>
               </Link>
@@ -133,9 +139,10 @@ export default function ReserverPublic() {
                 <label className="block">
                   <span className="app-label">Praticienne (optionnel)</span>
                   <select className="app-input mt-1 w-full" value={preference} onChange={(e) => setPreference(e.target.value as WorkerId | "")}>
-                    {PREF.map((p) => (
-                      <option key={p.id || "none"} value={p.id}>
-                        {p.label}
+                    <option value="">Sans préférence</option>
+                    {workers.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name}
                       </option>
                     ))}
                   </select>

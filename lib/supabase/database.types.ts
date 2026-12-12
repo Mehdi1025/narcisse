@@ -151,6 +151,7 @@ export type SalonReservationTableRow = {
   source: string;
   note: string | null;
   confirmation_email_sent_at: string | null;
+  reminder_email_sent_at: string | null;
   created_at: string;
 };
 
@@ -447,6 +448,10 @@ export type Database = {
       assign_salon_reservation: {
         Args: { p_reservation_id: string; p_worker_id: string };
         Returns: Record<string, unknown>;
+      };
+      list_salon_reminder_reservation_ids: {
+        Args: Record<string, never>;
+        Returns: string[];
       };
       check_rate_limit: {
         Args: { p_bucket: string; p_max_hits: number; p_window_seconds?: number };

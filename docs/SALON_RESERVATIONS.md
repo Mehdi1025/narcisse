@@ -29,5 +29,6 @@
 ## Déploiement
 
 1. Exécuter **`038_salon_reservations.sql`** après `037`.
-2. Dashboard : réservations chargées via `GET /api/reservations` (`lib/app/store.tsx` + `lib/app/reservationsApi.ts`). Tâches / indispos restent en démo locale.
-3. Remplacer le placeholder **`/reserver`** par le parcours public.
+2. Dashboard : réservations via `GET /api/reservations` ; **workers / services** via `GET /api/salon/catalog` (alignés avec `/api/public/salon/*`).
+3. **Rappel J-1** : migration `039`, même cron que ateliers (`/api/cron/workshop-reminders` → `salon` + `workshops`).
+4. **Annulation** : pas en ligne ; page [`/reserver/annuler`](/reserver/annuler) + consigne dans e-mails (`lib/salon/cancellationNotice.ts`).
