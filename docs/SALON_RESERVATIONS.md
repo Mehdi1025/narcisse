@@ -29,5 +29,5 @@
 ## Déploiement
 
 1. Exécuter **`038_salon_reservations.sql`** après `037`.
-2. Brancher le dashboard (remplacer `localStorage` dans `lib/app/store.tsx`) — lot suivant.
+2. Dashboard : réservations chargées via `GET /api/reservations` (`lib/app/store.tsx` + `lib/app/reservationsApi.ts`). Tâches / indispos restent en démo locale.
 3. Remplacer le placeholder **`/reserver`** par le parcours public.

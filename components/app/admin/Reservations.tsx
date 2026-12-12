@@ -134,6 +134,8 @@ function CreateReservation({ open, onClose }: { open: boolean; onClose: () => vo
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [serviceId, setServiceId] = useState(state.services[3]?.id ?? "");
   const [date, setDate] = useState(tomorrow.toISOString().slice(0, 10));
   const [time, setTime] = useState("10:00");
@@ -144,7 +146,11 @@ function CreateReservation({ open, onClose }: { open: boolean; onClose: () => vo
   const draft = { id: "draft", serviceId, start: start.toISOString(), end: addMin(start, sv?.duration ?? 60) };
   const checks = state.workers.map((w) => ({ w, c: canAssign(state, w.id, draft) }));
   const prefCheck = pref ? checks.find((x) => x.w.id === pref)?.c : null;
-  const valid = name.trim().length > 1 && !Number.isNaN(start.getTime());
+  const valid =
+    name.trim().length > 1 &&
+    phone.trim().length > 5 &&
+    email.includes("@") &&
+    !Number.isNaN(start.getTime());
 
   return (
     <Modal open={open} onClose={onClose} title="Réservation au comptoir">
@@ -153,16 +159,40 @@ function CreateReservation({ open, onClose }: { open: boolean; onClose: () => vo
         onSubmit={(e) => {
           e.preventDefault();
           if (!valid) return;
-          dispatch({ type: "createReservation", clientName: name, serviceId, start: start.toISOString(), preference: pref || null });
-          toast(pref && prefCheck?.ok ? `Réservation confirmée avec ${workerName(state, pref)}` : "Réservation ajoutée à la file d'affectation");
-          setName("");
-          onClose();
+          void (async () => {
+            try {
+              await dispatch({
+                type: "createReservation",
+                clientName: name,
+                phone: phone.trim(),
+                email: email.trim().toLowerCase(),
+                serviceId,
+                start: start.toISOString(),
+                preference: pref || null,
+              });
+              toast(pref && prefCheck?.ok ? `Réservation confirmée avec ${workerName(state, pref)}` : "Réservation ajoutée à la file d'affectation");
+              setName("");
+              setPhone("");
+              setEmail("");
+              onClose();
+            } catch (err) {
+              toast(err instanceof Error ? err.message : "Enregistrement impossible", "warn");
+            }
+          })();
         }}
       >
         <Field label="Cliente">
           <input className="app-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Prénom et initiale" list="clients" required />
           <datalist id="clients">{state.clients.map((c) => <option key={c.id} value={c.name} />)}</datalist>
         </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Téléphone">
+            <input className="app-input" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+          </Field>
+          <Field label="E-mail">
+            <input type="email" className="app-input" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </Field>
+        </div>
         <Field label="Prestation">
           <select className="app-input" value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
             {state.services.map((s) => <option key={s.id} value={s.id}>{s.name} — {s.duration} min</option>)}

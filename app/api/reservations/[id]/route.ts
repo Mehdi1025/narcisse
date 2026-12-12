@@ -10,7 +10,7 @@ const EMPLOYEE_STATUSES = new Set(["en_cours", "terminee", "absence", "confirmee
 
 export async function PATCH(request: Request, ctx: Ctx) {
   const { id } = await ctx.params;
-  let json: { status?: string; assignWorkerId?: WorkerId };
+  let json: { status?: string; assignWorkerId?: WorkerId; note?: string };
   try {
     json = await request.json();
   } catch {
@@ -35,8 +35,9 @@ export async function PATCH(request: Request, ctx: Ctx) {
 
     if (!json.status) return NextResponse.json({ error: "status ou assignWorkerId requis" }, { status: 400 });
 
-    const patch: { status: string; worker_id?: null } = { status: json.status };
-    if (json.status === "annulee") patch.worker_id = null;
+    const patch: { status: string; worker_id?: null; note?: string | null } = { status: json.status };
+    if (json.status === "annulee" || json.status === "a_affecter") patch.worker_id = null;
+    if (json.note !== undefined) patch.note = json.note?.trim() || null;
 
     const { data, error } = await admin.supabase.from("reservations").update(patch).eq("id", id).select("*").single();
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });

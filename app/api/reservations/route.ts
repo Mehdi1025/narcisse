@@ -3,9 +3,37 @@ import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { requireEmployee } from "@/lib/auth/requireEmployee";
 import { sendSalonConfirmationEmail } from "@/lib/email/sendSalonConfirmation";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { SalonClientTableRow, SalonReservationTableRow } from "@/lib/supabase/database.types";
 import type { WorkerId } from "@/lib/app/types";
 
-const RESERVATION_SELECT = "*, clients(name, phone, email), services(id, name, pole, duration_minutes)";
+async function listReservations(opts: {
+  from: string | null;
+  to: string | null;
+  workerId: string | null;
+}) {
+  const db = createAdminClient();
+  let q = db.from("reservations").select("*").order("start_at", { ascending: true });
+  if (opts.from) q = q.gte("start_at", opts.from);
+  if (opts.to) q = q.lte("start_at", opts.to);
+  if (opts.workerId) q = q.eq("worker_id", opts.workerId);
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+
+  const rows = (data ?? []) as SalonReservationTableRow[];
+  if (rows.length === 0) return [];
+
+  const clientIds = [...new Set(rows.map((r) => r.client_id))];
+  const { data: clients } = await db.from("clients").select("id, name, phone, email").in("id", clientIds);
+  const map = new Map(((clients ?? []) as SalonClientTableRow[]).map((c) => [c.id, c]));
+
+  return rows.map((r) => {
+    const c = map.get(r.client_id);
+    return {
+      ...r,
+      clients: c ? { name: c.name, phone: c.phone, email: c.email } : null,
+    };
+  });
+}
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -14,23 +42,23 @@ export async function GET(request: Request) {
 
   const admin = await requireAdmin();
   if (!("error" in admin)) {
-    let q = admin.supabase.from("reservations").select(RESERVATION_SELECT).order("start_at", { ascending: true });
-    if (from) q = q.gte("start_at", from);
-    if (to) q = q.lte("start_at", to);
-    const { data, error } = await q;
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ reservations: data });
+    try {
+      const reservations = await listReservations({ from, to, workerId: null });
+      return NextResponse.json({ reservations });
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : "Erreur" }, { status: 500 });
+    }
   }
 
   const emp = await requireEmployee();
   if ("error" in emp) return emp.error;
 
-  let q = emp.supabase.from("reservations").select(RESERVATION_SELECT).order("start_at", { ascending: true });
-  if (from) q = q.gte("start_at", from);
-  if (to) q = q.lte("start_at", to);
-  const { data, error } = await q;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ reservations: data });
+  try {
+    const reservations = await listReservations({ from, to, workerId: emp.workerId });
+    return NextResponse.json({ reservations });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Erreur" }, { status: 500 });
+  }
 }
 
 type PostBody = {

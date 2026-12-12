@@ -139,8 +139,14 @@ export function AssignButtons({ r, size = "sm" }: { r: Reservation; size?: "sm" 
             disabled={!check.ok}
             title={check.ok ? `Affecter à ${w.name}` : check.reason}
             onClick={() => {
-              dispatch({ type: "assign", id: r.id, workerId: w.id, by: "admin" });
-              toast(`Affecté à ${w.name}`);
+              void (async () => {
+                try {
+                  await dispatch({ type: "assign", id: r.id, workerId: w.id, by: "admin" });
+                  toast(`Affecté à ${w.name}`);
+                } catch (e) {
+                  toast(e instanceof Error ? e.message : "Affectation impossible", "warn");
+                }
+              })();
             }}
           >
             <span className={cx("h-2 w-2 rounded-full", WORKER_TONE[w.id].bg)} />
@@ -229,9 +235,15 @@ export function ReservationDrawer({ r, onClose }: { r: Reservation | null; onClo
           <Button
             variant="danger"
             onClick={() => {
-              dispatch({ type: "cancelReservation", id: live.id, by: "admin" });
-              toast("Réservation annulée", "warn");
-              onClose();
+              void (async () => {
+                try {
+                  await dispatch({ type: "cancelReservation", id: live.id, by: "admin" });
+                  toast("Réservation annulée", "warn");
+                  onClose();
+                } catch (e) {
+                  toast(e instanceof Error ? e.message : "Annulation impossible", "warn");
+                }
+              })();
             }}
           >
             Annuler la réservation

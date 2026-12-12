@@ -35,8 +35,14 @@ export default function Today({ me, go }: { me: WorkerId; go: (v: ViewId) => voi
   const hello = hour < 18 ? "Bonjour" : "Bonsoir";
 
   const act = (r: Reservation, status: Reservation["status"], msg: string) => {
-    dispatch({ type: "setReservationStatus", id: r.id, status, by: me });
-    toast(msg, status === "absence" ? "warn" : "ok");
+    void (async () => {
+      try {
+        await dispatch({ type: "setReservationStatus", id: r.id, status, by: me });
+        toast(msg, status === "absence" ? "warn" : "ok");
+      } catch (e) {
+        toast(e instanceof Error ? e.message : "Mise à jour impossible", "warn");
+      }
+    })();
   };
 
   return (
