@@ -19,6 +19,7 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 13. `031_shop_shipping_note_refund.sql` — `shipping_note` (e-mail expédition), `refunding` + Payment Intent, RPC employée / paiement
 14. `032_workshop_paid_registration_enum.sql` — **Run seul** (valeur enum `pending_payment`)
 15. `033_workshop_paid_registration.sql` — tarif atelier + RPC inscription payante Stripe
+16. `034_workshop_confirmation_email.sql` — `confirmation_email_sent_at` (e-mail inscription atelier)
 
 ### Vérifications SQL rapides
 

@@ -33,9 +33,11 @@ Exécuter dans l’ordre : `010_workshops.sql`, `011_workshops_grants.sql`, `012
 
 Migrations **`032_workshop_paid_registration_enum.sql`** puis **`033_workshop_paid_registration.sql`** : `price_cents`, `pending_payment`, webhook Stripe (`metadata.kind = workshop`).
 
+Migration **`034_workshop_confirmation_email.sql`** : e-mail Resend après inscription (gratuit ou payé), idempotent.
+
 ## Évolutions possibles
 
-- E-mails de confirmation
+- Rappel J-1
 - Liste d'attente pour ateliers payants
 - Promotion automatique depuis la liste d'attente
 - Export CSV des présences

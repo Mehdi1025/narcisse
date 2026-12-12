@@ -1,4 +1,5 @@
 import "server-only";
+import { maybeSendWorkshopConfirmationAfterRegister } from "@/lib/email/sendWorkshopConfirmation";
 import { revalidateWorkshops } from "@/lib/cache/revalidatePublic";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type Stripe from "stripe";
@@ -27,6 +28,7 @@ export async function fulfillPaidWorkshopCheckout(session: Stripe.Checkout.Sessi
   }
 
   revalidateWorkshops();
+  await maybeSendWorkshopConfirmationAfterRegister(registrationId);
   void data;
   return { ok: true };
 }

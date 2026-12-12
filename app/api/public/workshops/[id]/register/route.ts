@@ -7,6 +7,7 @@ import { siteOrigin } from "@/lib/shop/config";
 import { getStripe } from "@/lib/stripe/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { maybeSendWorkshopConfirmationAfterRegister } from "@/lib/email/sendWorkshopConfirmation";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -60,6 +61,8 @@ export async function POST(request: Request, ctx: Ctx) {
     }
 
     revalidateWorkshops();
+    const regId = typeof data === "object" && data && "id" in data ? String((data as { id: string }).id) : undefined;
+    await maybeSendWorkshopConfirmationAfterRegister(regId);
     return NextResponse.json({ result: data });
   }
 
