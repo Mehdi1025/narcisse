@@ -120,6 +120,7 @@ export type WorkshopRegistrationTableRow = {
   paid_at: string | null;
   refunded_at: string | null;
   confirmation_email_sent_at: string | null;
+  reminder_email_sent_at: string | null;
   created_at: string;
 };
 
@@ -284,6 +285,10 @@ export type Database = {
       renumber_workshop_waitlist: {
         Args: { p_workshop_id: string };
         Returns: void;
+      };
+      list_workshop_reminder_registration_ids: {
+        Args: Record<string, never>;
+        Returns: string[];
       };
       admin_list_workshops: {
         Args: Record<string, never>;

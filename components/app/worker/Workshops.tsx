@@ -236,6 +236,17 @@ export default function Workshops({ me }: { me: WorkerId }) {
 
       {regsFor && regs && (
         <Modal open wide title={`Inscriptions — ${regsFor.title}`} onClose={() => { setRegs(null); setRegsFor(null); }}>
+          <div className="mb-4">
+            <Button
+              size="sm"
+              variant="soft"
+              onClick={() => {
+                window.location.href = `/api/workshops/${regsFor.id}/registrations/export`;
+              }}
+            >
+              Exporter CSV (présences)
+            </Button>
+          </div>
           <RegList rows={regs} capacity={regsFor.capacity} />
         </Modal>
       )}

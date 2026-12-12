@@ -22,6 +22,7 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 16. `034_workshop_confirmation_email.sql` — `confirmation_email_sent_at` (e-mail inscription atelier)
 17. `035_workshop_paid_waitlist.sql` — liste d'attente payante + promotion auto
 18. `036_workshop_registration_refund.sql` — `stripe_payment_intent_id`, `refunded_at`, confirm RPC à 3 args
+19. `037_workshop_reminder_email.sql` — `reminder_email_sent_at`, RPC rappel J-1
 
 ### Vérifications SQL rapides
 
@@ -50,6 +51,7 @@ select column_name from information_schema.columns
 - `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET`
 - `RESEND_API_KEY` + `EMAIL_FROM` (domaine vérifié)
 - `NEXT_PUBLIC_SITE_URL`
+- `CRON_SECRET` — autorise `GET /api/cron/workshop-reminders` (Vercel Cron + test manuel `Authorization: Bearer …`)
 
 ## À faire côté exploitant (Adam)
 

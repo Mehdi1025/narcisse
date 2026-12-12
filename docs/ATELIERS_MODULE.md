@@ -37,8 +37,12 @@ Migration **`034_workshop_confirmation_email.sql`** : e-mail Resend après inscr
 
 Migration **`035_workshop_paid_waitlist.sql`** : inscription payante même si complet → waitlist après paiement ; promotion + e-mail si annulation admin.
 
+Migration **`036_workshop_registration_refund.sql`** : remboursement Stripe à l’annulation admin.
+
+Migration **`037_workshop_reminder_email.sql`** : e-mail rappel **J-1** (inscriptions `registered`) via Vercel Cron `0 7 * * *` → `/api/cron/workshop-reminders`.
+
+| `GET /api/workshops/[id]/registrations/export` | admin ou proposante — CSV présences (séparateur `;`, UTF-8 BOM) |
+
 ## Évolutions possibles
 
-- Rappel J-1
-- Remboursement atelier payant
-- Export CSV des présences
+- Rappel J-1 liste d'attente si promu la veille (déjà couvert par e-mail confirmation promo)

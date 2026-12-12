@@ -177,6 +177,20 @@ export default function AdminWorkshops() {
             </div>
           )}
 
+          {detail.status === "published" && (
+            <div className="mt-6">
+              <Button
+                size="sm"
+                variant="soft"
+                onClick={() => {
+                  window.location.href = `/api/workshops/${detail.id}/registrations/export`;
+                }}
+              >
+                Exporter CSV (présences)
+              </Button>
+            </div>
+          )}
+
           {regs.length > 0 && (
             <div>
               <h3 className="mt-8 font-serif text-[20px]">Inscriptions</h3>
