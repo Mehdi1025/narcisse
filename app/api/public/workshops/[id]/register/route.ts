@@ -83,10 +83,9 @@ export async function POST(request: Request, ctx: Ctx) {
   });
 
   if (startErr || !started) {
-    const msg =
-      startErr?.message.includes("déjà inscrite") || startErr?.message.includes("Complet")
-        ? startErr.message
-        : "Inscription impossible pour cet atelier.";
+    const msg = startErr?.message.includes("déjà inscrite")
+      ? startErr.message
+      : "Inscription impossible pour cet atelier.";
     return NextResponse.json({ error: msg }, { status: 400 });
   }
 

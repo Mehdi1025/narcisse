@@ -35,9 +35,10 @@ Migrations **`032_workshop_paid_registration_enum.sql`** puis **`033_workshop_pa
 
 Migration **`034_workshop_confirmation_email.sql`** : e-mail Resend après inscription (gratuit ou payé), idempotent.
 
+Migration **`035_workshop_paid_waitlist.sql`** : inscription payante même si complet → waitlist après paiement ; promotion + e-mail si annulation admin.
+
 ## Évolutions possibles
 
 - Rappel J-1
-- Liste d'attente pour ateliers payants
-- Promotion automatique depuis la liste d'attente
+- Remboursement atelier payant
 - Export CSV des présences

@@ -271,6 +271,14 @@ export type Database = {
         Args: { p_registration_id: string };
         Returns: void;
       };
+      promote_workshop_waitlist: {
+        Args: { p_workshop_id: string };
+        Returns: string | null;
+      };
+      renumber_workshop_waitlist: {
+        Args: { p_workshop_id: string };
+        Returns: void;
+      };
       admin_list_workshops: {
         Args: Record<string, never>;
         Returns: WorkshopTableRow[];

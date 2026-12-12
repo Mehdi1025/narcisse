@@ -20,6 +20,7 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 14. `032_workshop_paid_registration_enum.sql` — **Run seul** (valeur enum `pending_payment`)
 15. `033_workshop_paid_registration.sql` — tarif atelier + RPC inscription payante Stripe
 16. `034_workshop_confirmation_email.sql` — `confirmation_email_sent_at` (e-mail inscription atelier)
+17. `035_workshop_paid_waitlist.sql` — liste d'attente payante + promotion auto
 
 ### Vérifications SQL rapides
 

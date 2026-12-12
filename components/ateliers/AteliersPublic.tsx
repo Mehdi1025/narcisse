@@ -97,6 +97,9 @@ export default function AteliersPublic({ workshops }: { workshops: PublishedWork
               {(sel.price_cents ?? 0) > 0 && (
                 <span className="mt-1 block font-medium text-encre">
                   Paiement en ligne : {formatWorkshopPrice(sel.price_cents)}
+                  <span className="mt-1 block text-[13px] font-normal text-gris/70">
+                    Si l&apos;atelier est complet, vous serez en liste d&apos;attente après paiement.
+                  </span>
                 </span>
               )}
             </p>
