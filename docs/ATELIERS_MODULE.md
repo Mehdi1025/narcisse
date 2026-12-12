@@ -28,7 +28,7 @@ Exécuter dans l’ordre : `010_workshops.sql`, `011_workshops_grants.sql`, `012
 | `POST /api/workshops/[id]/submit` | employée → `pending` |
 | `POST /api/admin/workshops/[id]/review` | `publish` \| `reject` |
 | `GET /api/workshops/[id]/registrations` | admin / proposante |
-| `PATCH /api/admin/workshops/registrations/[id]` | présence |
+| `PATCH /api/admin/workshops/registrations/[id]` | présence, annulation (`cancelled` → remboursement Stripe si payé, promotion liste d'attente) |
 | `POST /api/public/workshops/[id]/register` | anonyme |
 
 Migrations **`032_workshop_paid_registration_enum.sql`** puis **`033_workshop_paid_registration.sql`** : `price_cents`, `pending_payment`, webhook Stripe (`metadata.kind = workshop`).

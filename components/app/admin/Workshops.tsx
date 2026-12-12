@@ -74,19 +74,32 @@ export default function AdminWorkshops() {
     } else setRegs([]);
   };
 
-  const markPresent = async (id: string) => {
+  const patchReg = async (id: string, status: string) => {
     const res = await fetch(`/api/admin/workshops/registrations/${id}`, {
       method: "PATCH",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "attended" }),
+      body: JSON.stringify({ status }),
     });
+    const json = await res.json();
     if (!res.ok) {
-      toast("Mise à jour impossible");
+      toast(json.error ?? "Mise à jour impossible");
       return;
+    }
+    if (status === "cancelled" && json.promotedRegistrationId) {
+      toast("Inscription annulée (remboursement si payé) — liste d'attente promue");
+    } else if (status === "cancelled") {
+      toast("Inscription annulée");
     }
     if (detail) openDetail(detail);
   };
+
+  const cancelReg = (id: string, name: string) => {
+    if (!window.confirm(`Annuler l'inscription de ${name} ?\nUn remboursement Stripe sera effectué si l'inscription était payée.`)) return;
+    void patchReg(id, "cancelled");
+  };
+
+  const markPresent = (id: string) => void patchReg(id, "attended");
 
   const pending = list.filter((w) => w.status === "pending" || w.status === "draft").length;
 
@@ -174,9 +187,22 @@ export default function AdminWorkshops() {
                       {r.full_name} <span className="text-encre/45">({r.email})</span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className="text-encre/50">{r.status === "waitlist" ? `#${r.waitlist_position} attente` : r.status}</span>
+                      <span className="text-encre/50">
+                        {r.status === "waitlist"
+                          ? `#${r.waitlist_position} attente`
+                          : r.status === "cancelled" && r.refunded_at
+                            ? "Annulée (remboursée)"
+                            : r.status}
+                      </span>
                       {r.status === "registered" && (
-                        <Button size="sm" variant="soft" onClick={() => markPresent(r.id)}>Présent·e</Button>
+                        <Button size="sm" variant="soft" onClick={() => markPresent(r.id)}>
+                          Présent·e
+                        </Button>
+                      )}
+                      {(r.status === "registered" || r.status === "waitlist" || r.status === "attended") && (
+                        <Button size="sm" variant="ghost" onClick={() => cancelReg(r.id, r.full_name)}>
+                          Annuler
+                        </Button>
                       )}
                     </span>
                   </li>

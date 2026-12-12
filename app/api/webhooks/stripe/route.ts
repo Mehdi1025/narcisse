@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { fulfillPaidStripeCheckout } from "@/lib/shop/fulfillStripeCheckout";
 import { syncOrderFromChargeRefunded } from "@/lib/shop/syncStripeRefund";
+import { syncWorkshopRegistrationFromChargeRefunded } from "@/lib/workshops/syncWorkshopRefund";
 import { fulfillPaidWorkshopCheckout, isWorkshopCheckoutSession } from "@/lib/workshops/fulfillWorkshopCheckout";
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -45,8 +46,10 @@ export async function POST(request: Request) {
   }
 
   if (event.type === "charge.refunded") {
+    const charge = event.data.object as Stripe.Charge;
     try {
-      await syncOrderFromChargeRefunded(event.data.object as Stripe.Charge);
+      await syncOrderFromChargeRefunded(charge);
+      await syncWorkshopRegistrationFromChargeRefunded(charge);
     } catch (e) {
       console.error("charge_refunded_sync", e instanceof Error ? e.message : e);
     }

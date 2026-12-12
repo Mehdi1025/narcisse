@@ -116,7 +116,9 @@ export type WorkshopRegistrationTableRow = {
   status: string;
   waitlist_position: number | null;
   stripe_checkout_session_id: string | null;
+  stripe_payment_intent_id: string | null;
   paid_at: string | null;
+  refunded_at: string | null;
   confirmation_email_sent_at: string | null;
   created_at: string;
 };
@@ -264,7 +266,11 @@ export type Database = {
         Returns: Record<string, unknown>;
       };
       confirm_workshop_registration_payment: {
-        Args: { p_registration_id: string; p_stripe_session_id?: string | null };
+        Args: {
+          p_registration_id: string;
+          p_stripe_session_id?: string | null;
+          p_stripe_payment_intent_id?: string | null;
+        };
         Returns: Record<string, unknown>;
       };
       cancel_workshop_registration_pending: {

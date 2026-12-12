@@ -32,6 +32,7 @@ export type WorkshopRegistrationRow = {
   phone: string | null;
   status: RegistrationStatus;
   waitlist_position: number | null;
+  refunded_at?: string | null;
   created_at: string;
 };
 

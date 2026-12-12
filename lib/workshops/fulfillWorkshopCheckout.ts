@@ -16,10 +16,14 @@ export async function fulfillPaidWorkshopCheckout(session: Stripe.Checkout.Sessi
     return { ok: false, error: "Paiement non finalisé", status: 400 };
   }
 
+  const pi = session.payment_intent;
+  const paymentIntentId = typeof pi === "string" ? pi : pi?.id ?? null;
+
   const db = createAdminClient();
   const { data, error } = await db.rpc("confirm_workshop_registration_payment", {
     p_registration_id: registrationId,
     p_stripe_session_id: session.id,
+    p_stripe_payment_intent_id: paymentIntentId,
   });
 
   if (error) {
