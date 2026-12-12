@@ -56,8 +56,8 @@ export async function PATCH(request: Request, ctx: Ctx) {
     const patch: { status?: ShopOrderStatus; admin_note?: string | null; shipping_note?: string | null } = {
       status: body.status as ShopOrderStatus,
     };
-    if (body.status === "shipped" && shippingNote !== undefined) {
-      patch.shipping_note = shippingNote;
+    if (body.status === "shipped") {
+      if (shippingNote !== undefined) patch.shipping_note = shippingNote;
     } else if (note !== undefined) {
       patch.admin_note = note;
     }

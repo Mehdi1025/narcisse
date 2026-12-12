@@ -17,7 +17,8 @@ export function buildOrderShippedEmail(order: ShopOrderTableRow): { subject: str
   const origin = siteOrigin().replace(/\/$/, "");
   const trackingUrl = `${origin}/boutique/suivi/${encodeURIComponent(order.tracking_token)}`;
   const addr = formatShippingAddress(order);
-  const note = order.shipping_note?.trim();
+  // admin_note = usage interne uniquement (stock, remboursement…) — jamais dans cet e-mail
+  const note = order.shipping_note?.trim() || null;
   const orderNo = escapeHtml(order.order_number);
   const addrHtml = escapeHtml(addr);
   const trackingNote = note

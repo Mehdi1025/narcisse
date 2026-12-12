@@ -11,7 +11,10 @@ export async function sendOrderShippedEmail(orderId: string, opts?: { force?: bo
   if (order.status !== "shipped") return { sent: false };
   if (order.shipped_email_sent_at && !opts?.force) return { sent: false };
 
-  const { subject, html, text } = buildOrderShippedEmail(order);
+  const { subject, html, text } = buildOrderShippedEmail({
+    ...order,
+    admin_note: null,
+  });
   const result = await sendTransactionalEmail({ to: order.customer_email, subject, html, text });
   if (!result.sent) return { sent: false };
 

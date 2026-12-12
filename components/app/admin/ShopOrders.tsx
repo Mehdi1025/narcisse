@@ -90,19 +90,19 @@ export default function ShopOrders() {
     }
   };
 
-  const setStatus = async (order: Order, status: ShopOrderStatus, adminNote?: string) => {
+  const setStatus = async (order: Order, status: ShopOrderStatus, shipClientNote?: string) => {
+    const payload =
+      status === "shipped"
+        ? {
+            status,
+            ...(shipClientNote !== undefined ? { shipping_note: shipClientNote.trim() || null } : {}),
+          }
+        : { status };
     const res = await fetch(`/api/admin/orders/${order.id}`, {
       method: "PATCH",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        status,
-        ...(status === "shipped" && adminNote?.trim()
-          ? { shipping_note: adminNote.trim() }
-          : adminNote?.trim()
-            ? { admin_note: adminNote.trim() }
-            : {}),
-      }),
+      body: JSON.stringify(payload),
     });
     const json = await res.json();
     if (!res.ok) {
@@ -263,6 +263,17 @@ export default function ShopOrders() {
             detail.payment_status === "paid" && (
               <p className="mt-2 text-[12px] text-encre/55">E-mail de confirmation : pas encore enregistré comme envoyé.</p>
             )
+          )}
+          {detail.admin_note && (
+            <p className="mt-3 rounded-xl border border-encre/10 bg-encre/[0.03] px-4 py-3 text-[12px] text-encre/70">
+              <span className="font-medium text-encre">Note interne (jamais envoyée à la cliente)</span>
+              <span className="mt-1 block whitespace-pre-wrap">{detail.admin_note}</span>
+            </p>
+          )}
+          {detail.fulfillment === "shipping" && detail.shipping_note && (
+            <p className="mt-2 text-[12px] text-encre/55">
+              Note expédition (e-mail cliente) : {detail.shipping_note}
+            </p>
           )}
           {detail.fulfillment === "shipping" && detail.shipped_email_sent_at && (
             <p className="mt-2 text-[12px] text-encre/55">
