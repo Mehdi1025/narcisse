@@ -9,6 +9,7 @@
     "start": "next start",
     "export": "NEXT_EXPORT=1 next build",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "seed:users": "node scripts/seed-dev-users.mjs",
     "staff:create": "node scripts/create-staff-user.mjs",
     "passwords:demo": "node scripts/set-demo-passwords.mjs",
@@ -34,7 +35,8 @@
     "@types/react": "19.3.1",
     "@types/react-dom": "19.3.0",
     "tailwindcss": "4.3.5",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "^3.2.4"
   },
   "engines": {
     "node": ">=20.9.0"
