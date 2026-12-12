@@ -13,7 +13,7 @@ export async function POST() {
   if ("error" in auth) return auth.error;
 
   const db = createAdminClient();
-  const { data: existing } = await db.from("products").select("slug");
+  const { data: existing } = await db.from("products").select("slug, archived_at");
   const have = new Set((existing ?? []).map((p) => p.slug));
 
   const rows = catalogueProvisoireRows()

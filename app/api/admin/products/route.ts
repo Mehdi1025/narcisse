@@ -44,11 +44,15 @@ function parseBody(body: unknown): ProductInput | null {
   };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
 
-  const { data, error } = await auth.supabase.from("products").select("*").order("sort_order").order("name");
+  const archived = new URL(request.url).searchParams.get("archived") === "1";
+  let query = auth.supabase.from("products").select("*").order("sort_order").order("name");
+  query = archived ? query.not("archived_at", "is", null) : query.is("archived_at", null);
+
+  const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ products: data });
 }

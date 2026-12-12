@@ -35,6 +35,9 @@ function parsePatch(body: unknown): Partial<ProductInput> | null {
   if (typeof o.image_url === "string") patch.image_url = o.image_url.trim() || null;
   if ("featured" in o) patch.featured = Boolean(o.featured);
   if ("published" in o) patch.published = Boolean(o.published);
+  if ("archived_at" in o) {
+    if (o.archived_at === null) patch.archived_at = null;
+  }
   if ("sort_order" in o) {
     const n = typeof o.sort_order === "number" ? o.sort_order : Number(o.sort_order);
     if (!Number.isFinite(n)) return null;
@@ -71,6 +74,12 @@ export async function PATCH(request: Request, ctx: Ctx) {
   const patch = parsePatch(json);
   if (!patch || Object.keys(patch).length === 0) {
     return NextResponse.json({ error: "Aucune modification valide" }, { status: 400 });
+  }
+
+  const { data: existing } = await auth.supabase.from("products").select("archived_at").eq("id", id).single();
+  if (!existing) return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
+  if (existing.archived_at && patch.published === true) {
+    return NextResponse.json({ error: "Restaurez d'abord le produit avant de le publier." }, { status: 400 });
   }
 
   const { data, error } = await auth.supabase.from("products").update(patch).eq("id", id).select("*").single();

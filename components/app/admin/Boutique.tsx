@@ -74,6 +74,7 @@ function rowToForm(p: ProductRow): FormState {
 export default function AdminBoutique() {
   const toast = useToast();
   const [tab, setTab] = useState<"catalog" | "orders">("catalog");
+  const [catalogView, setCatalogView] = useState<"active" | "archived">("active");
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<"create" | ProductRow | null>(null);
@@ -86,7 +87,8 @@ export default function AdminBoutique() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/products", { credentials: "same-origin" });
+      const q = catalogView === "archived" ? "?archived=1" : "?archived=0";
+      const res = await fetch(`/api/admin/products${q}`, { credentials: "same-origin" });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Chargement impossible");
       setProducts(json.products ?? []);
@@ -95,7 +97,7 @@ export default function AdminBoutique() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, catalogView]);
 
   useEffect(() => {
     load();
@@ -182,6 +184,22 @@ export default function AdminBoutique() {
     setProducts((list) => list.map((x) => (x.id === p.id ? (json.product as ProductRow) : x)));
   };
 
+  const restore = async (p: ProductRow) => {
+    const res = await fetch(`/api/admin/products/${p.id}`, {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ archived_at: null }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      toast(json.error ?? "Restauration impossible");
+      return;
+    }
+    toast("Produit restauré (non publié).");
+    await load();
+  };
+
   const remove = async (p: ProductRow) => {
     if (!window.confirm(`Archiver « ${p.name} » ? (le produit disparaît du catalogue, l’historique stock est conservé)`)) return;
     const res = await fetch(`/api/admin/products/${p.id}`, { method: "DELETE", credentials: "same-origin" });
@@ -236,6 +254,15 @@ export default function AdminBoutique() {
           Commandes
         </TabBtn>
       </div>
+      <div className="flex flex-wrap gap-2">
+        <TabBtn active={catalogView === "active"} onClick={() => setCatalogView("active")}>
+          Catalogue
+        </TabBtn>
+        <TabBtn active={catalogView === "archived"} onClick={() => setCatalogView("archived")}>
+          Archivés
+        </TabBtn>
+      </div>
+
       <Card eyebrow="E-commerce" title="Gérer la boutique" className="!bg-encre/[0.03]">
         <p className="text-[13.5px] text-encre/70">
           Catalogue en ligne : vitrine sur la page d&apos;accueil, collection complète sur le site. Publiez, mettez en avant (4 max conseillés) et modifiez les fiches produits.
@@ -266,7 +293,11 @@ export default function AdminBoutique() {
           <p className="p-6 text-[13px] text-encre/50">Chargement du catalogue…</p>
         ) : products.length === 0 ? (
           <div className="p-6">
-            <Empty>Aucun produit. Créez le premier essentiel de la collection.</Empty>
+            <Empty>
+              {catalogView === "archived"
+                ? "Aucun produit archivé."
+                : "Aucun produit. Créez le premier essentiel de la collection."}
+            </Empty>
           </div>
         ) : (
           <div className="app-scroll overflow-x-auto">
@@ -312,15 +343,31 @@ export default function AdminBoutique() {
                     </td>
                     <td className="px-5 py-3 tabular-nums text-encre/55">{p.sort_order}</td>
                     <td className="px-5 py-3">
-                      <Toggle on={p.featured} onClick={() => toggle(p, "featured")} label={p.featured ? "Oui" : "Non"} />
+                      <Toggle
+                        on={p.featured}
+                        onClick={() => toggle(p, "featured")}
+                        label={p.featured ? "Oui" : "Non"}
+                        disabled={catalogView === "archived"}
+                      />
                     </td>
                     <td className="px-5 py-3">
-                      <Toggle on={p.published} onClick={() => toggle(p, "published")} label={p.published ? "En ligne" : "Brouillon"} />
+                      <Toggle
+                        on={p.published}
+                        onClick={() => toggle(p, "published")}
+                        label={p.published ? "En ligne" : "Brouillon"}
+                        disabled={catalogView === "archived"}
+                      />
                     </td>
                     <td className="px-5 py-3">
-                      <button type="button" onClick={() => remove(p)} className="text-encre/40 hover:text-bordeaux">
-                        Supprimer
-                      </button>
+                      {catalogView === "archived" ? (
+                        <button type="button" onClick={() => restore(p)} className="text-bordeaux hover:underline">
+                          Restaurer
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => remove(p)} className="text-encre/40 hover:text-bordeaux">
+                          Archiver
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -485,11 +532,22 @@ function TabBtn({
   );
 }
 
-function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+function Toggle({
+  on,
+  onClick,
+  label,
+  disabled,
+}: {
+  on: boolean;
+  onClick: () => void;
+  label: string;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cx(
         "h-8 rounded-full px-3 text-[12px] transition-colors",
         on ? "bg-encre text-ivoire" : "bg-encre/[0.06] text-encre/60 hover:bg-encre/10",
