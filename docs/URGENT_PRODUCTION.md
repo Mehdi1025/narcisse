@@ -23,6 +23,7 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 17. `035_workshop_paid_waitlist.sql` — liste d'attente payante + promotion auto
 18. `036_workshop_registration_refund.sql` — `stripe_payment_intent_id`, `refunded_at`, confirm RPC à 3 args
 19. `037_workshop_reminder_email.sql` — `reminder_email_sent_at`, RPC rappel J-1
+20. `038_salon_reservations.sql` — e-mail cliente, RLS employée, RPC réservation salon
 
 ### Vérifications SQL rapides
 

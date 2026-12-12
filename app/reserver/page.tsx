@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
-import Placeholder from "@/components/sections/Placeholder";
+import ReserverPublic from "@/components/reserver/ReserverPublic";
 
-export const metadata: Metadata = { title: "Prendre rendez-vous — Narcisse", robots: { index: false } };
+export const metadata: Metadata = {
+  title: "Prendre rendez-vous — Narcisse",
+  description: "Réservez une prestation au salon Narcisse en ligne.",
+};
 
 export default function Page() {
-  return <Placeholder title="Prendre rendez-vous" text="La réservation en ligne arrive bientôt." />;
+  return <ReserverPublic />;
 }

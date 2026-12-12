@@ -124,9 +124,78 @@ export type WorkshopRegistrationTableRow = {
   created_at: string;
 };
 
+export type SalonServiceTableRow = {
+  id: string;
+  name: string;
+  pole: string;
+  duration_minutes: number;
+};
+
+export type SalonClientTableRow = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  created_at: string;
+};
+
+export type SalonReservationTableRow = {
+  id: string;
+  client_id: string;
+  service_id: string;
+  start_at: string;
+  end_at: string;
+  worker_id: string | null;
+  preference: string | null;
+  status: string;
+  source: string;
+  note: string | null;
+  confirmation_email_sent_at: string | null;
+  created_at: string;
+};
+
+export type SalonWorkerTableRow = {
+  id: string;
+  name: string;
+  initials: string;
+  work_days: number[];
+  hours_start: number;
+  hours_end: number;
+  service_ids: string[];
+  skills: string[];
+};
+
 export type Database = {
   public: {
     Tables: {
+      workers: {
+        Row: SalonWorkerTableRow;
+        Insert: SalonWorkerTableRow;
+        Update: Partial<SalonWorkerTableRow>;
+        Relationships: [];
+      };
+      services: {
+        Row: SalonServiceTableRow;
+        Insert: SalonServiceTableRow;
+        Update: Partial<SalonServiceTableRow>;
+        Relationships: [];
+      };
+      clients: {
+        Row: SalonClientTableRow;
+        Insert: Omit<SalonClientTableRow, "id" | "created_at"> & { id?: string; created_at?: string };
+        Update: Partial<SalonClientTableRow>;
+        Relationships: [];
+      };
+      reservations: {
+        Row: SalonReservationTableRow;
+        Insert: Omit<SalonReservationTableRow, "id" | "created_at" | "confirmation_email_sent_at"> & {
+          id?: string;
+          confirmation_email_sent_at?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<SalonReservationTableRow>;
+        Relationships: [];
+      };
       workshops: {
         Row: WorkshopTableRow;
         Insert: Omit<WorkshopTableRow, "id" | "created_at" | "updated_at" | "published_at" | "admin_note"> & {
@@ -362,6 +431,22 @@ export type Database = {
       restore_stock_for_paid_order: {
         Args: { p_order_id: string; p_note?: string | null };
         Returns: void;
+      };
+      create_salon_reservation: {
+        Args: {
+          p_client_name: string;
+          p_client_phone: string;
+          p_client_email: string;
+          p_service_id: string;
+          p_start_at: string;
+          p_preference?: string | null;
+          p_source?: string;
+        };
+        Returns: Record<string, unknown>;
+      };
+      assign_salon_reservation: {
+        Args: { p_reservation_id: string; p_worker_id: string };
+        Returns: Record<string, unknown>;
       };
       check_rate_limit: {
         Args: { p_bucket: string; p_max_hits: number; p_window_seconds?: number };
