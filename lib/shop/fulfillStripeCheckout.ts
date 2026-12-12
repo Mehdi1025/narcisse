@@ -2,6 +2,7 @@ import "server-only";
 import { revalidateShop } from "@/lib/cache/revalidatePublic";
 import { sendOrderConfirmationEmail } from "@/lib/email/sendOrderConfirmation";
 import { appendAdminNote } from "@/lib/shop/appendAdminNote";
+import { isOrderCancelledRpcError } from "@/lib/shop/isOrderCancelledRpcError";
 import { refundStripeCheckoutSession } from "@/lib/shop/stripeCheckoutSession";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type Stripe from "stripe";
@@ -12,10 +13,6 @@ export type FulfillCheckoutResult =
   | { ok: true; refunded?: false }
   | { ok: true; refunded: true }
   | { ok: false; status: number; error: string };
-
-function isOrderCancelledRpcError(error: { message?: string; code?: string }): boolean {
-  return error.code === "P0001" || error.message === "ORDER_CANCELLED" || /ORDER_CANCELLED/i.test(error.message ?? "");
-}
 
 async function recordPaymentRefundedAfterCancel(
   orderId: string,
