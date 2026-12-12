@@ -26,6 +26,7 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 20. `038_salon_reservations.sql` — e-mail cliente, RLS employée, RPC réservation salon
 21. `039_salon_reminder_email.sql` — rappel J-1 rendez-vous `confirmee`
 22. **`040_shop_audit_fixes.sql`** — EXECUTE sur RPC security definer, `refunded_at` commandes, rate limit, `ORDER_CANCELLED`
+23. **`041_rls_helpers_execute.sql`** — rétablit EXECUTE `authenticated` sur helpers RLS (`is_admin`, etc.)
 
 > **Ne pas exécuter** `supabase/migrations/_obsolete/032_workshop_paid_registration.sql` (remplacé par 032 enum + 033).
 
@@ -45,7 +46,7 @@ select column_name from information_schema.columns
   );
 ```
 
-### Droits EXECUTE sur les RPC sensibles (après 040)
+### Droits EXECUTE sur les RPC sensibles (après 040 puis **041**)
 
 ```sql
 select
@@ -72,7 +73,11 @@ where routine_schema = 'public'
     'assign_salon_reservation',
     'salon_can_assign_worker',
     'salon_buffer_minutes',
-    'check_rate_limit'
+    'check_rate_limit',
+    'is_admin',
+    'is_employee',
+    'current_worker_id',
+    'current_app_role'
   )
 order by routine_name, grantee;
 ```
@@ -83,6 +88,7 @@ order by routine_name, grantee;
 |----------|-----------------|
 | `complete_shop_order_payment`, `restore_stock_for_paid_order`, `check_rate_limit`, `register_for_workshop`, `start_paid_workshop_registration`, `confirm_workshop_registration_payment`, `cancel_workshop_registration_pending`, `renumber_workshop_waitlist`, `promote_workshop_waitlist`, `list_workshop_reminder_registration_ids`, `list_salon_reminder_reservation_ids`, `create_salon_reservation` | `service_role` uniquement |
 | `employee_list_shop_orders`, `employee_transition_shop_order`, `has_boutique_skill`, `assign_salon_reservation`, `salon_can_assign_worker`, `salon_buffer_minutes` | `authenticated` (+ `service_role` pour l’API serveur) |
+| `is_admin`, `is_employee`, `current_worker_id`, `current_app_role` | `authenticated`, `service_role` (pas `anon` / `public`) |
 | `anon` / `public` | **aucune** des fonctions ci-dessus |
 
 **Recette sécurité (clé anon)** : les appels RPC `confirm_workshop_registration_payment` et `create_salon_reservation` depuis le client Supabase anon doivent échouer avec « permission denied ».
