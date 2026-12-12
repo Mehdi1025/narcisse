@@ -25,6 +25,9 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 19. `037_workshop_reminder_email.sql` — `reminder_email_sent_at`, RPC rappel J-1
 20. `038_salon_reservations.sql` — e-mail cliente, RLS employée, RPC réservation salon
 21. `039_salon_reminder_email.sql` — rappel J-1 rendez-vous `confirmee`
+22. **`040_shop_audit_fixes.sql`** — EXECUTE sur RPC security definer, `refunded_at` commandes, rate limit, `ORDER_CANCELLED`
+
+> **Ne pas exécuter** `supabase/migrations/_obsolete/032_workshop_paid_registration.sql` (remplacé par 032 enum + 033).
 
 ### Vérifications SQL rapides
 
@@ -38,9 +41,51 @@ select * from cron.job where jobname like '%stock%' or command like '%release_ex
 -- Colonnes légales / e-mail
 select column_name from information_schema.columns
   where table_name = 'shop_orders' and column_name in (
-    'cgv_version', 'pickup_ready_email_sent_at', 'confirmation_email_sent_at', 'shipped_email_sent_at'
+    'cgv_version', 'pickup_ready_email_sent_at', 'confirmation_email_sent_at', 'shipped_email_sent_at', 'refunded_at'
   );
 ```
+
+### Droits EXECUTE sur les RPC sensibles (après 040)
+
+```sql
+select
+  routine_name,
+  grantee,
+  privilege_type
+from information_schema.routine_privileges
+where routine_schema = 'public'
+  and routine_name in (
+    'complete_shop_order_payment',
+    'confirm_workshop_registration_payment',
+    'start_paid_workshop_registration',
+    'cancel_workshop_registration_pending',
+    'renumber_workshop_waitlist',
+    'promote_workshop_waitlist',
+    'list_workshop_reminder_registration_ids',
+    'list_salon_reminder_reservation_ids',
+    'create_salon_reservation',
+    'restore_stock_for_paid_order',
+    'register_for_workshop',
+    'employee_list_shop_orders',
+    'employee_transition_shop_order',
+    'has_boutique_skill',
+    'assign_salon_reservation',
+    'salon_can_assign_worker',
+    'salon_buffer_minutes',
+    'check_rate_limit'
+  )
+order by routine_name, grantee;
+```
+
+**Attendu (résumé)**
+
+| Fonction | Rôles autorisés |
+|----------|-----------------|
+| `complete_shop_order_payment`, `restore_stock_for_paid_order`, `check_rate_limit`, `register_for_workshop`, `start_paid_workshop_registration`, `confirm_workshop_registration_payment`, `cancel_workshop_registration_pending`, `renumber_workshop_waitlist`, `promote_workshop_waitlist`, `list_workshop_reminder_registration_ids`, `list_salon_reminder_reservation_ids`, `create_salon_reservation` | `service_role` uniquement |
+| `employee_list_shop_orders`, `employee_transition_shop_order`, `has_boutique_skill`, `assign_salon_reservation`, `salon_can_assign_worker`, `salon_buffer_minutes` | `authenticated` (+ `service_role` pour l’API serveur) |
+| `anon` / `public` | **aucune** des fonctions ci-dessus |
+
+**Recette sécurité (clé anon)** : les appels RPC `confirm_workshop_registration_payment` et `create_salon_reservation` depuis le client Supabase anon doivent échouer avec « permission denied ».
 
 ## Auth Supabase (dashboard)
 
@@ -54,6 +99,7 @@ select column_name from information_schema.columns
 - `RESEND_API_KEY` + `EMAIL_FROM` (domaine vérifié)
 - `NEXT_PUBLIC_SITE_URL`
 - `CRON_SECRET` — autorise `GET /api/cron/workshop-reminders` (Vercel Cron + test manuel `Authorization: Bearer …`)
+- Boutique livraison : laisser **`SHOP_SHIPPING_ENABLED`** et **`NEXT_PUBLIC_SHOP_SHIPPING_ENABLED`** vides en production tant que les CGV livraison ne sont pas prêtes (les deux à `1` pour activer).
 
 ## À faire côté exploitant (Adam)
 
@@ -65,6 +111,10 @@ select column_name from information_schema.columns
 
 ## Stripe
 
-- Webhook : `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_failed`, `checkout.session.async_payment_succeeded`
-- Checkout limité à `card` (évite SEPA/virement asynchrone vs réservation 30 min)
+- Webhook : `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_failed`, `checkout.session.async_payment_succeeded`, **`charge.refunded`**
+- Checkout boutique : `payment_method_types: ["card"]` (Apple Pay / Google Pay via carte — pas de SEPA asynchrone)
 - Activer les e-mails client « Successful payments » en complément (optionnel)
+
+## Audit boutique — déjà livré avant 040 (030–031)
+
+Sans nouveau commit code dédié : expiration session + garde paiement commande annulée (`030`), `shipping_note` / Payment Intent / statut `refunding` (`031`), échappement HTML e-mails, séparation note expédition / journal interne.
