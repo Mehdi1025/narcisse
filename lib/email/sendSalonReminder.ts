@@ -3,12 +3,18 @@ import { sendTransactionalEmail } from "@/lib/email/send";
 import { buildSalonReminderEmail } from "@/lib/email/templates/salonReminder";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export async function sendSalonReminderEmail(reservationId: string): Promise<{ sent: boolean }> {
+export async function sendSalonReminderEmail(
+  reservationId: string,
+  opts?: { force?: boolean },
+): Promise<{ sent: boolean }> {
   const db = createAdminClient();
   const { data: res, error } = await db.from("reservations").select("*").eq("id", reservationId).maybeSingle();
   if (error || !res) return { sent: false };
   if (res.status !== "confirmee") return { sent: false };
-  if (res.reminder_email_sent_at) return { sent: false };
+  if (res.reminder_email_sent_at && !opts?.force) return { sent: false };
+  if (opts?.force) {
+    await db.from("reservations").update({ reminder_email_sent_at: null }).eq("id", reservationId);
+  }
 
   const [{ data: client }, { data: service }, { data: worker }] = await Promise.all([
     db.from("clients").select("name, email").eq("id", res.client_id).maybeSingle(),
