@@ -1,16 +1,52 @@
 import "server-only";
 import { revalidateShop } from "@/lib/cache/revalidatePublic";
 import { sendOrderConfirmationEmail } from "@/lib/email/sendOrderConfirmation";
+import { appendAdminNote } from "@/lib/shop/appendAdminNote";
 import { refundStripeCheckoutSession } from "@/lib/shop/stripeCheckoutSession";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type Stripe from "stripe";
 
-const CANCELLED_PAYMENT_MSG = "Commande annulée — paiement refusé";
+const AUTO_REFUND_NOTE = "Paiement reçu après annulation : remboursé automatiquement";
 
 export type FulfillCheckoutResult =
   | { ok: true; refunded?: false }
   | { ok: true; refunded: true }
   | { ok: false; status: number; error: string };
+
+function isOrderCancelledRpcError(error: { message?: string; code?: string }): boolean {
+  return error.code === "P0001" || error.message === "ORDER_CANCELLED" || /ORDER_CANCELLED/i.test(error.message ?? "");
+}
+
+async function recordPaymentRefundedAfterCancel(
+  orderId: string,
+  session: Stripe.Checkout.Session,
+): Promise<void> {
+  const idempotencyKey = `refund-cancelled-${orderId}`;
+  const refunded = await refundStripeCheckoutSession(session, idempotencyKey);
+  if (!refunded) {
+    console.error("stripe_paid_after_cancel_refund_failed", orderId);
+    return;
+  }
+
+  const pi = session.payment_intent;
+  const paymentIntentId = typeof pi === "string" ? pi : pi?.id ?? null;
+  const db = createAdminClient();
+  const { data: row } = await db.from("shop_orders").select("admin_note, status").eq("id", orderId).single();
+  const now = new Date().toISOString();
+
+  await db
+    .from("shop_orders")
+    .update({
+      payment_status: "refunded",
+      refunded_at: now,
+      stripe_payment_intent_id: paymentIntentId,
+      admin_note: appendAdminNote(row?.admin_note, AUTO_REFUND_NOTE),
+    })
+    .eq("id", orderId);
+
+  revalidateShop();
+  console.warn("stripe_paid_after_cancel", orderId);
+}
 
 /** Valide une Checkout Session payée et marque la commande comme payée (ou rembourse si annulée). */
 export async function fulfillPaidStripeCheckout(full: Stripe.Checkout.Session): Promise<FulfillCheckoutResult> {
@@ -36,8 +72,7 @@ export async function fulfillPaidStripeCheckout(full: Stripe.Checkout.Session): 
   }
 
   if (order.status === "cancelled" || order.status === "refunded" || order.payment_status === "failed") {
-    await refundStripeCheckoutSession(full);
-    console.warn("stripe_paid_after_cancel", orderId);
+    await recordPaymentRefundedAfterCancel(orderId, full);
     return { ok: true, refunded: true };
   }
 
@@ -51,8 +86,8 @@ export async function fulfillPaidStripeCheckout(full: Stripe.Checkout.Session): 
   });
   if (error) {
     console.error("complete_shop_order_payment", error.message);
-    if (error.message.includes(CANCELLED_PAYMENT_MSG) || error.message.includes("annulée")) {
-      await refundStripeCheckoutSession(full);
+    if (isOrderCancelledRpcError(error)) {
+      await recordPaymentRefundedAfterCancel(orderId, full);
       return { ok: true, refunded: true };
     }
     return { ok: false, status: 500, error: error.message };
