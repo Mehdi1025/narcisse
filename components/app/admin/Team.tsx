@@ -1,4 +1,5 @@
 "use client";
+import { useCallback, useEffect, useState } from "react";
 import { useStore, useToast } from "@/lib/app/store";
 import { fmtH, fmtShort, fmtTime, impactedBy, occupancy, startOfDay } from "@/lib/app/rules";
 import { SKILLS } from "@/lib/app/seed";
@@ -6,15 +7,87 @@ import { Avatar, Button, Card, Empty, Meter, POLE, PoleDot, WORKER_TONE, cx } fr
 
 const DAYS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 
+type DbWorker = { id: string; name: string; boutique: boolean };
+
 export default function Team() {
   const { state, dispatch } = useStore();
   const toast = useToast();
+  const [dbWorkers, setDbWorkers] = useState<DbWorker[]>([]);
+  const [boutiqueBusy, setBoutiqueBusy] = useState<string | null>(null);
+
+  const loadBoutiqueAccess = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/workers", { credentials: "same-origin" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Chargement impossible");
+      setDbWorkers(json.workers ?? []);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Accès boutique : erreur");
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    void loadBoutiqueAccess();
+  }, [loadBoutiqueAccess]);
+
+  const toggleBoutique = async (w: DbWorker) => {
+    setBoutiqueBusy(w.id);
+    try {
+      const res = await fetch("/api/admin/workers", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: w.id, boutique: !w.boutique }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Mise à jour impossible");
+      setDbWorkers((list) => list.map((x) => (x.id === w.id ? (json.worker as DbWorker) : x)));
+      toast(
+        json.worker?.boutique
+          ? `${w.name} : accès boutique activé.`
+          : `${w.name} : accès boutique retiré.`,
+      );
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Erreur");
+    } finally {
+      setBoutiqueBusy(null);
+    }
+  };
   const today = startOfDay(new Date());
   const offs = [...state.unavailabilities].sort((a, b) => (a.status === "en_attente" ? -1 : 1) - (b.status === "en_attente" ? -1 : 1) || a.start.localeCompare(b.start));
   const nobody = state.services.filter((s) => !state.workers.some((w) => w.services.includes(s.id)));
 
   return (
     <div className="space-y-6">
+      <Card eyebrow="Boutique" title="Accès boutique (enregistré)">
+        <p className="text-[13px] text-encre/65">
+          Compétence « Boutique » en base — commandes et interface employée. Les réglages ci-dessous restent une démonstration.
+        </p>
+        <ul className="mt-4 divide-y divide-encre/[0.06]">
+          {dbWorkers.length === 0 ? (
+            <li className="py-3 text-[13px] text-encre/50">Chargement…</li>
+          ) : (
+            dbWorkers.map((w) => (
+              <li key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span className="text-[14px] font-medium">{w.name}</span>
+                <label className="flex cursor-pointer items-center gap-2 text-[13px] text-encre/70">
+                  <input
+                    type="checkbox"
+                    checked={w.boutique}
+                    disabled={boutiqueBusy === w.id}
+                    onChange={() => void toggleBoutique(w)}
+                  />
+                  Accès boutique
+                </label>
+              </li>
+            ))
+          )}
+        </ul>
+        <p className="mt-4 text-[12px] text-encre/45">
+          Les autres réglages de cet écran sont encore des données de démonstration.
+        </p>
+      </Card>
+
       <div className="grid gap-6 xl:grid-cols-2">
         {state.workers.map((w) => {
           const occ = occupancy(state, w.id, today, 7);
