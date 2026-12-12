@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FulfillmentType, ShopOrderStatus } from "@/lib/shop/types";
 import { ORDER_STATUS_LABEL } from "@/lib/shop/orderLabels";
+import { canTransition } from "@/lib/shop/transitions";
 import { siteOrigin } from "@/lib/shop/config";
 import { formatPrice } from "@/lib/boutique/format";
 import { useToast } from "@/lib/app/store";
@@ -49,6 +50,7 @@ export default function ShopOrders() {
   const [shippingNote, setShippingNote] = useState("");
   const [refundConfirm, setRefundConfirm] = useState<Order | null>(null);
   const [restoreStockOnRefund, setRestoreStockOnRefund] = useState(false);
+  const [refundReason, setRefundReason] = useState("");
   const [refundBusy, setRefundBusy] = useState(false);
   const [pendingCancelConfirm, setPendingCancelConfirm] = useState<Order | null>(null);
 
@@ -116,36 +118,51 @@ export default function ShopOrders() {
   };
 
   const actionFor = (o: Order) => {
+    const ctx = { payment_status: o.payment_status, fulfillment: o.fulfillment };
+    const candidates: { status: ShopOrderStatus; label: string }[] = [];
     if (o.status === "preparing" && o.fulfillment === "shipping") {
-      return { status: "shipped" as const, label: "Marquer expédiée" };
+      candidates.push({ status: "shipped", label: "Marquer expédiée" });
     }
     if (o.status === "preparing" && o.fulfillment === "pickup") {
-      return { status: "ready_pickup" as const, label: "Prête au retrait" };
+      candidates.push({ status: "ready_pickup", label: "Prête au retrait" });
     }
-    if (o.status === "ready_pickup") return { status: "delivered" as const, label: "Retirée / remise" };
-    if (o.status === "shipped") return { status: "delivered" as const, label: "Marquer livrée" };
-    if (o.status === "paid") return { status: "preparing" as const, label: "Préparer la commande" };
+    if (o.status === "ready_pickup") candidates.push({ status: "delivered", label: "Retirée / remise" });
+    if (o.status === "shipped") candidates.push({ status: "delivered", label: "Marquer livrée" });
+    if (o.status === "paid") candidates.push({ status: "preparing", label: "Préparer la commande" });
+    for (const c of candidates) {
+      if (canTransition(o.status, c.status, ctx).ok) return c;
+    }
     return null;
   };
 
   const shown = stockOnly ? orders.filter((o) => o.stock_issue) : orders;
 
-  const suggestRestoreStock = (o: Order) => !["delivered", "shipped", "ready_pickup"].includes(o.status);
+  const suggestRestoreStock = (o: Order) => ["paid", "preparing", "ready_pickup"].includes(o.status);
 
   const openRefundConfirm = (order: Order) => {
     setRefundConfirm(order);
     setRestoreStockOnRefund(suggestRestoreStock(order));
+    setRefundReason("");
   };
 
   const submitRefund = async () => {
     if (!refundConfirm) return;
+    const reason = refundReason.trim();
+    if (!reason) {
+      toast("Indiquez un motif de remboursement.");
+      return;
+    }
     setRefundBusy(true);
     try {
       const res = await fetch(`/api/admin/orders/${refundConfirm.id}`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "refunded", restoreStock: restoreStockOnRefund }),
+        body: JSON.stringify({
+          status: "refunded",
+          restoreStock: restoreStockOnRefund,
+          reason,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -378,6 +395,16 @@ export default function ShopOrders() {
               La commande est déjà remise, expédiée ou prête au retrait — vérifiez que les produits ne sont plus chez la cliente avant de remettre du stock.
             </p>
           )}
+          <label className="mt-4 flex flex-col gap-1 text-[13px] text-encre/80">
+            Motif (obligatoire — journal interne)
+            <textarea
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+              rows={3}
+              className="rounded-xl border border-encre/10 bg-papier px-3 py-2 text-[14px] text-encre"
+              placeholder="Ex. double commande, produit défectueux…"
+            />
+          </label>
           <label className="mt-4 flex cursor-pointer items-start gap-3 text-[13px] text-encre/80">
             <input
               type="checkbox"
@@ -389,7 +416,7 @@ export default function ShopOrders() {
           </label>
           <div className="mt-6 flex flex-wrap gap-2">
             <Button variant="soft" disabled={refundBusy} onClick={() => setRefundConfirm(null)}>
-              Annuler
+              Retour
             </Button>
             <Button variant="danger" disabled={refundBusy} onClick={submitRefund}>
               {refundBusy ? "Remboursement…" : `Confirmer le remboursement de ${formatPrice(refundConfirm.total_cents)}`}
