@@ -74,7 +74,7 @@ export async function POST(request: Request) {
 
   const sessionParams = {
     mode: "payment" as const,
-    automatic_payment_methods: { enabled: true as const, allow_redirects: "never" as const },
+    payment_method_types: ["card" as const],
     customer_email: parsed.customer.email,
     line_items,
     expires_at: Math.floor(Date.now() / 1000) + sessionTtlSec,

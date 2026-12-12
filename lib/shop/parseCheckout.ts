@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { shippingEnabled } from "@/lib/shop/defaults";
+import { serverShippingEnabled, shippingEnabled } from "@/lib/shop/defaults";
 import type { CheckoutInput } from "@/lib/shop/types";
 
 const lineSchema = z.object({
@@ -44,7 +44,7 @@ const checkoutSchema = z
   })
   .superRefine((data, ctx) => {
     if (data.fulfillment === "shipping") {
-      if (!shippingEnabled()) {
+      if (!shippingEnabled() || !serverShippingEnabled()) {
         ctx.addIssue({ code: "custom", message: "La livraison n'est pas encore disponible", path: ["fulfillment"] });
         return;
       }
