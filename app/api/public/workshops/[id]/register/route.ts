@@ -47,8 +47,10 @@ export async function POST(request: Request, ctx: Ctx) {
 
   const priceCents = workshop.price_cents ?? 0;
 
+  const adminDb = createAdminClient();
+
   if (priceCents <= 0) {
-    const { data, error } = await supabase.rpc("register_for_workshop", {
+    const { data, error } = await adminDb.rpc("register_for_workshop", {
       p_workshop_id: id,
       p_full_name: full_name,
       p_email: email,
@@ -75,7 +77,7 @@ export async function POST(request: Request, ctx: Ctx) {
     return NextResponse.json({ error: "Paiement en ligne non configuré." }, { status: 503 });
   }
 
-  const { data: started, error: startErr } = await supabase.rpc("start_paid_workshop_registration", {
+  const { data: started, error: startErr } = await adminDb.rpc("start_paid_workshop_registration", {
     p_workshop_id: id,
     p_full_name: full_name,
     p_email: email,
