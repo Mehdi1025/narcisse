@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** Alias historique : même logique que /api/cron/daily */
+/** Planifié par Vercel (`vercel.json`). Même logique que `/api/cron/daily` (alias non planifié). */
 export async function GET(request: Request) {
   if (!verifyCronRequest(request)) {
     return NextResponse.json({ error: "Non autorisé" }, { status: 401 });

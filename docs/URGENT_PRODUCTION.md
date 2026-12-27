@@ -1,4 +1,4 @@
-# Checklist production urgente
+﻿# Checklist production urgente
 
 ## Migrations Supabase (ordre)
 
@@ -34,6 +34,8 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 26. **`045_grants_service_role.sql`** — **obligatoire** après 043/044 sur ce projet Supabase : `GRANT` complets + `ALTER DEFAULT PRIVILEGES` pour `service_role` sur `public` (routes admin / webhooks via `createAdminClient`). Sans 045 : `permission denied for table workers` à l’invitation prestataire et sur `workshops`. Idempotent. Contrôle intégré en fin de fichier. Appliquer avec `npm run db:apply-045` (affiche projet / hôte / WARNING Postgres) ou coller le fichier dans le SQL Editor.
 
 27. **Lot Q (branche `lot-q`, pas sur `main` / pas en prod tant que non validé)** — enchaîner **`046_settings_services.sql`** → **`049_salon_finance_entries.sql`** (+ `sql_tests` associés). Vérification locale : `npm run db:apply-migrations-local` (Embedded PG, 001→049). Ne pas appliquer en prod sans revue : paramètres salon, CRM clientes, jeton `/reserver/gerer/[token]`, `finance_entries`.
+
+28. **Lot R (branche `lot-r`)** — **`050_expenses_charges.sql`** → **`053_treasury_obligations.sql`** (+ `sql_tests`). Prod : **`npm run db:apply-050-053`** (contrôle des buckets `justificatifs` / `prestataires` en fin de script). Vérif locale : `npm run db:apply-migrations-local`. **Cron Vercel** (`vercel.json`, inchangé) : `GET /api/cron/workshop-reminders` — rappels ateliers et salon J-1, alertes expiration documents prestataires et rappels d’échéances (`/api/cron/daily` existe comme alias de même logique, non planifié).
 
 ### Purge données de démo (prod, catalogue réel conservé)
 
