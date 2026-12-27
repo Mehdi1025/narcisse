@@ -8,9 +8,12 @@ describe("computeBreakEven", () => {
       revenueCents: 400_000,
       variableCostsCents: 200_000,
       encaissementCount: 12,
+      projectedRevenueCents: 400_000,
     });
     expect(r.marginRate).toBeCloseTo(0.5);
     expect(r.requiredRevenueCents).toBe(1_000_000);
     expect(r.covered).toBe(false);
+    expect(r.shortfallCents).toBe(600_000);
+    expect(r.projectedRevenueCents).toBe(400_000);
   });
 });

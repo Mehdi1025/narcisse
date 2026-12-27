@@ -1,15 +1,33 @@
 import { NextResponse } from "next/server";
 import { statementMonthSchema } from "@/lib/admin/schemas/statements";
 import { adminDbErrorMessage } from "@/lib/api/adminDbError";
-import { computeBreakEven } from "@/lib/pilotage/breakEven";
-import { monthlyEquivalentFixed } from "@/lib/pilotage/monthlyFixedCharges";
+import { loadPilotageSnapshot } from "@/lib/pilotage/loadPilotageData";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-function monthBounds(ym: string) {
-  const [y, m] = ym.split("-").map(Number);
-  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
-  return { from: `${ym}-01`, toExclusive: `${next}-01` };
+function jsonInt(val: unknown, fallback: number): number {
+  if (val == null) return fallback;
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  return fallback;
+}
+
+function jsonStr(val: unknown, fallback: string): string {
+  if (val == null) return fallback;
+  if (typeof val === "string") return val.replace(/^"|"$/g, "");
+  return String(val).replace(/^"|"$/g, "") || fallback;
+}
+
+async function loadSettings(db: ReturnType<typeof createAdminClient>) {
+  const keys = ["treasury_balance_cents", "treasury_balance_date", "treasury_alert_cents", "commission_payment_day"];
+  const { data, error } = await db.from("shop_settings").select("key, value").in("key", keys);
+  if (error) throw error;
+  const map = new Map((data ?? []).map((r) => [r.key, r.value]));
+  return {
+    treasury_balance_cents: jsonInt(map.get("treasury_balance_cents"), 0),
+    treasury_balance_date: jsonStr(map.get("treasury_balance_date"), new Date().toISOString().slice(0, 10)),
+    treasury_alert_cents: jsonInt(map.get("treasury_alert_cents"), 0),
+    commission_payment_day: jsonInt(map.get("commission_payment_day"), 5),
+  };
 }
 
 export async function GET(request: Request) {
@@ -19,62 +37,12 @@ export async function GET(request: Request) {
   const month = statementMonthSchema.safeParse(new URL(request.url).searchParams.get("month") ?? "");
   if (!month.success) return NextResponse.json({ error: "Mois invalide" }, { status: 400 });
 
-  const { from, toExclusive } = monthBounds(month.data);
-  const db = createAdminClient();
-
-  const { data: charges } = await db.from("recurring_charges").select("amount_cents, frequency, start_date, end_date, active");
-  const fixedMonthly = monthlyEquivalentFixed(
-  (charges ?? []).map((c) => ({
-    amount_cents: c.amount_cents,
-    frequency: c.frequency as "mensuelle" | "trimestrielle" | "annuelle",
-    start_date: c.start_date,
-    end_date: c.end_date,
-    active: c.active,
-  })),
-  );
-
-  const { data: salonRows } = await db
-    .from("finance_entries_all")
-    .select("amount_cents, recorded_at")
-    .eq("channel", "salon")
-    .gte("recorded_at", `${from}T00:00:00Z`)
-    .lt("recorded_at", `${toExclusive}T00:00:00Z`);
-
-  const revenueCents = (salonRows ?? []).reduce((s, r) => s + r.amount_cents, 0);
-  const encaissementCount = salonRows?.length ?? 0;
-
-  const { data: expenses } = await db
-    .from("expenses")
-    .select("amount_cents, category")
-    .gte("spent_on", from)
-    .lt("spent_on", toExclusive);
-
-  const variableFromExpenses = (expenses ?? [])
-    .filter((e) => e.category === "commissions_prestataires" || e.category === "produits_fournitures")
-    .reduce((s, e) => s + e.amount_cents, 0);
-
-  const breakEven = computeBreakEven({
-    fixedChargesCents: fixedMonthly,
-    revenueCents,
-    variableCostsCents: variableFromExpenses,
-    encaissementCount,
-  });
-
-  const { data: obligations } = await db
-    .from("obligations")
-    .select("id, label, due_date, category")
-    .is("done_at", null)
-    .order("due_date", { ascending: true })
-    .limit(8);
-
-  const settings = await db.from("shop_settings").select("key, value").in("key", ["treasury_balance_cents", "treasury_alert_cents"]);
-
-  return NextResponse.json({
-    month: month.data,
-    breakEven,
-    fixedChargesMonthlyCents: fixedMonthly,
-    revenueCents,
-    obligations: obligations ?? [],
-    treasury_alert_cents: 0,
-  });
+  try {
+    const db = createAdminClient();
+    const settings = await loadSettings(db);
+    const { snapshot, obligations } = await loadPilotageSnapshot(month.data, settings);
+    return NextResponse.json({ ...snapshot, obligations });
+  } catch {
+    return NextResponse.json({ error: adminDbErrorMessage() }, { status: 500 });
+  }
 }

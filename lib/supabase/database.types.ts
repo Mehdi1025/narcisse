@@ -27,6 +27,7 @@ export type ProductTableRow = {
   stock_reserved?: number;
   stock_alert_threshold?: number;
   archived_at?: string | null;
+  cost_cents: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -136,6 +137,7 @@ export type SalonServiceTableRow = {
   bookable_online: boolean;
   description: string;
   sort_order: number;
+  consumables_cost_cents: number | null;
   updated_at: string;
 };
 
