@@ -33,6 +33,8 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 
 26. **`045_grants_service_role.sql`** — **obligatoire** après 043/044 sur ce projet Supabase : `GRANT` complets + `ALTER DEFAULT PRIVILEGES` pour `service_role` sur `public` (routes admin / webhooks via `createAdminClient`). Sans 045 : `permission denied for table workers` à l’invitation prestataire et sur `workshops`. Idempotent. Contrôle intégré en fin de fichier. Appliquer avec `npm run db:apply-045` (affiche projet / hôte / WARNING Postgres) ou coller le fichier dans le SQL Editor.
 
+27. **Lot Q (branche `lot-q`, pas sur `main` / pas en prod tant que non validé)** — enchaîner **`046_settings_services.sql`** → **`049_salon_finance_entries.sql`** (+ `sql_tests` associés). Vérification locale : `npm run db:apply-migrations-local` (Embedded PG, 001→049). Ne pas appliquer en prod sans revue : paramètres salon, CRM clientes, jeton `/reserver/gerer/[token]`, `finance_entries`.
+
 ### Purge données de démo (prod, catalogue réel conservé)
 
 Quand : **après** 043/044 et déploiement lot P, **avant** la bascule prestataires (`retire-legacy-workers.mjs`) ou la recette sur une base encore remplie de RDV / commandes / ateliers fictifs.

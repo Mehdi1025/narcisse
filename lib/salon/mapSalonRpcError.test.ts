@@ -25,6 +25,9 @@ describe("mapSalonRpcError", () => {
       "Cette prestation n'est pas réservable en ligne",
     );
   });
+  it("404 pour JETON_INVALIDE", () => {
+    expect(mapSalonRpcError({ message: "JETON_INVALIDE" }).status).toBe(404);
+  });
   it("message générique pour erreur inconnue", () => {
     const r = mapSalonRpcError({ message: "Commande introuvable" });
     expect(r.status).toBe(400);

@@ -23,7 +23,8 @@
 
 ## API (résumé)
 
-- Admin : `/api/admin/prestataires`, `/api/admin/absences`, boutique / ateliers existants.
+- Admin : `/api/admin/prestataires`, `/api/admin/absences`, `/api/admin/settings/*`, `/api/admin/clients/*`, `/api/admin/finance/*`, boutique / ateliers existants.
+- Public salon : `/api/public/salon/*`, gestion invité `/api/public/salon/manage/[token]` (jeton 048).
 - Prestataire : `/api/prestataire/profile`, `/api/prestataire/absences`, salon (`/api/reservations`, `/api/salon/catalog`) via `requirePrestataire()`.
 
 ## UI
