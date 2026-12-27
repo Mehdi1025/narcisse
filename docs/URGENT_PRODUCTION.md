@@ -31,7 +31,7 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 
 25. **`043_admin_prestataires.sql`** puis **`044_salon_prestataires_n.sql`** — lot P (merge `main`, code + migrations alignés). Voir `docs/ARCHITECTURE_ROLES.md`. Appliquer en prod avec `npm run db:apply-043-044` (pré-contrôle chevauchements inclus).
 
-26. **`045_grants_service_role.sql`** — **obligatoire** après 043/044 sur ce projet Supabase : `GRANT` complets + `ALTER DEFAULT PRIVILEGES` pour `service_role` sur `public` (routes admin / webhooks via `createAdminClient`). Sans 045 : `permission denied for table workers` à l’invitation prestataire et sur `workshops`. Idempotent. Contrôle intégré en fin de fichier. Peut être collé en un bloc dans le SQL Editor.
+26. **`045_grants_service_role.sql`** — **obligatoire** après 043/044 sur ce projet Supabase : `GRANT` complets + `ALTER DEFAULT PRIVILEGES` pour `service_role` sur `public` (routes admin / webhooks via `createAdminClient`). Sans 045 : `permission denied for table workers` à l’invitation prestataire et sur `workshops`. Idempotent. Contrôle intégré en fin de fichier. Appliquer avec `npm run db:apply-045` (affiche projet / hôte / WARNING Postgres) ou coller le fichier dans le SQL Editor.
 
 ### Purge données de démo (prod, catalogue réel conservé)
 

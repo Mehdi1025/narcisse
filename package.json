@@ -17,6 +17,7 @@
     "db:apply-042": "node scripts/apply-042-database.mjs",
     "db:apply-043-044-local": "node scripts/apply-043-044-local.mjs --embedded",
     "db:apply-043-044": "node scripts/apply-043-044-database.mjs",
+    "db:apply-045": "node scripts/apply-045-database.mjs",
     "db:purge-demo": "node scripts/purge-demo-data.mjs"
   },
   "dependencies": {
