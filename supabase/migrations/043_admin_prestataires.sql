@@ -121,6 +121,8 @@ delete from public.notifications where recipient <> 'admin';
 
 drop policy if exists worker_notifications on public.notifications;
 drop policy if exists worker_notifications_update on public.notifications;
+drop policy if exists prestataire_notifications_select on public.notifications;
+drop policy if exists prestataire_notifications_update on public.notifications;
 
 create policy prestataire_notifications_select on public.notifications
   for select to authenticated
@@ -152,6 +154,7 @@ drop policy if exists worker_regs_select on public.workshop_registrations;
 drop policy if exists worker_tasks_select on public.tasks;
 drop policy if exists worker_read_services on public.services;
 drop policy if exists worker_read_workers on public.workers;
+drop policy if exists prestataire_read_own_worker on public.workers;
 
 create policy prestataire_read_own_worker on public.workers
   for select to authenticated

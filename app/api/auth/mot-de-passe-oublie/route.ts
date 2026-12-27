@@ -35,10 +35,7 @@ export async function POST(request: Request) {
   }
 
   const db = createAdminClient();
-  const { data: profile } = await db.from("profiles").select("id").eq("username", email).maybeSingle();
-  if (profile) {
-    await sendPrestataireRecovery(db, email);
-  }
+  await sendPrestataireRecovery(db, email);
 
   return NextResponse.json(GENERIC);
 }

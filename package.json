@@ -15,7 +15,8 @@
     "passwords:demo": "node scripts/set-demo-passwords.mjs",
     "seed:products": "node scripts/seed-products.mjs",
     "db:apply-042": "node scripts/apply-042-database.mjs",
-    "db:apply-043-044-local": "node scripts/apply-043-044-local.mjs --embedded"
+    "db:apply-043-044-local": "node scripts/apply-043-044-local.mjs --embedded",
+    "db:apply-043-044": "node scripts/apply-043-044-database.mjs"
   },
   "dependencies": {
     "@gsap/react": "2.1.2",

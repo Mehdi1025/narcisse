@@ -34,6 +34,16 @@ export async function deactivatePrestataire(
 ): Promise<{ impacted: ImpactedReservation[] }> {
   const impacted = await listFutureConfirmedReservations(db, workerId);
 
+  const { error: wErr } = await db
+    .from("workers")
+    .update({
+      active: false,
+      bookable_online: false,
+      deactivated_at: new Date().toISOString(),
+    })
+    .eq("id", workerId);
+  if (wErr) throw new Error(wErr.message);
+
   const { data: profile } = await db.from("profiles").select("id").eq("worker_id", workerId).eq("role", "employee").maybeSingle();
 
   if (profile?.id) {
@@ -54,16 +64,6 @@ export async function deactivatePrestataire(
       body: `RDV à réaffecter (${when}) — prestataire désactivée.`,
     });
   }
-
-  const { error: wErr } = await db
-    .from("workers")
-    .update({
-      active: false,
-      bookable_online: false,
-      deactivated_at: new Date().toISOString(),
-    })
-    .eq("id", workerId);
-  if (wErr) throw new Error(wErr.message);
 
   return { impacted };
 }

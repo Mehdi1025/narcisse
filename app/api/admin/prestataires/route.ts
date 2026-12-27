@@ -98,6 +98,9 @@ export async function POST(request: Request) {
 
   if (!invited.sent || !invited.userId) {
     await db.from("workers").delete().eq("id", worker.id);
+    if (invited.userId) {
+      await db.auth.admin.deleteUser(invited.userId);
+    }
     return NextResponse.json({ error: invited.error ?? "Invitation impossible" }, { status: 400 });
   }
 

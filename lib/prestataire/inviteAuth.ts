@@ -15,7 +15,11 @@ async function linkAndSend(
     options: { redirectTo },
   });
   if (error || !data?.properties?.hashed_token || !data.user) {
-    return { sent: false, error: error?.message ?? "Lien impossible" };
+    const msg = error?.message ?? "";
+    if (/user not found|not found/i.test(msg)) {
+      return { sent: true };
+    }
+    return { sent: false, error: msg || "Lien impossible" };
   }
 
   const confirmUrl = buildAuthConfirmUrl({
