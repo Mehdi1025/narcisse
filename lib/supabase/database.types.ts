@@ -119,6 +119,7 @@ export type WorkshopRegistrationTableRow = {
   stripe_checkout_session_id: string | null;
   stripe_payment_intent_id: string | null;
   paid_at: string | null;
+  amount_paid_cents: number | null;
   refunded_at: string | null;
   confirmation_email_sent_at: string | null;
   reminder_email_sent_at: string | null;
@@ -480,6 +481,7 @@ export type Database = {
           p_registration_id: string;
           p_stripe_session_id?: string | null;
           p_stripe_payment_intent_id?: string | null;
+          p_amount_cents?: number | null;
         };
         Returns: Record<string, unknown>;
       };

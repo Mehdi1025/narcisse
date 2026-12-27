@@ -259,27 +259,35 @@ function CompleteSalonPayment({ r, onClose }: { r: Reservation; onClose: () => v
   const { dispatch } = useStore();
   const toast = useToast();
   const [euro, setEuro] = useState("");
-  const [method, setMethod] = useState<"carte" | "especes" | "autre">("carte");
+  const [method, setMethod] = useState<"carte" | "especes" | "autre" | "offert">("carte");
 
   return (
     <div className="space-y-3 rounded-2xl border border-encre/10 p-4">
-      <p className="app-label">Clôturer le rendez-vous (encaissement obligatoire)</p>
+      <p className="app-label">Clôturer le rendez-vous (montant et moyen obligatoires, 0 € possible)</p>
       <label className="block text-[13px]">
         Montant (€)
         <input className="app-input mt-1 w-full" value={euro} onChange={(e) => setEuro(e.target.value)} />
       </label>
       <label className="block text-[13px]">
         Moyen
-        <select className="app-input mt-1 w-full" value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+        <select
+          className="app-input mt-1 w-full"
+          value={method}
+          onChange={(e) => setMethod(e.target.value as typeof method)}
+        >
           <option value="carte">Carte</option>
           <option value="especes">Espèces</option>
           <option value="autre">Autre</option>
+          <option value="offert">Offert (geste commercial)</option>
         </select>
       </label>
       <Button
         onClick={() => {
           const n = Number(euro.replace(",", "."));
-          if (!Number.isFinite(n) || n <= 0) return toast("Montant invalide", "warn");
+          if (!Number.isFinite(n) || n < 0) return toast("Montant invalide", "warn");
+          const cents = Math.round(n * 100);
+          const payMethod = cents === 0 ? "offert" : method === "offert" ? "carte" : method;
+          if (cents === 0 && method !== "offert") return toast("Pour 0 €, choisissez « Offert »", "warn");
           void (async () => {
             try {
               await dispatch({
@@ -287,7 +295,7 @@ function CompleteSalonPayment({ r, onClose }: { r: Reservation; onClose: () => v
                 id: r.id,
                 status: "terminee",
                 by: "admin",
-                payment: { amount_cents: Math.round(n * 100), payment_method: method },
+                payment: { amount_cents: cents, payment_method: payMethod },
               });
               toast("Rendez-vous terminé et encaissé");
               onClose();

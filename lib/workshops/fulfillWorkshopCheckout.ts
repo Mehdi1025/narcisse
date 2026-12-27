@@ -20,10 +20,12 @@ export async function fulfillPaidWorkshopCheckout(session: Stripe.Checkout.Sessi
   const paymentIntentId = typeof pi === "string" ? pi : pi?.id ?? null;
 
   const db = createAdminClient();
+  const amountCents = typeof session.amount_total === "number" ? session.amount_total : null;
   const { data, error } = await db.rpc("confirm_workshop_registration_payment", {
     p_registration_id: registrationId,
     p_stripe_session_id: session.id,
     p_stripe_payment_intent_id: paymentIntentId,
+    p_amount_cents: amountCents,
   });
 
   if (error) {

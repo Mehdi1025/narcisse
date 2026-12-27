@@ -30,7 +30,7 @@ export type Action =
       id: string;
       status: Reservation["status"];
       by: Profile;
-      payment?: { amount_cents: number; payment_method: "carte" | "especes" | "autre" };
+      payment?: { amount_cents: number; payment_method: "carte" | "especes" | "autre" | "offert" };
     }
   | { type: "mergeUnavailabilities"; unavailabilities: AppState["unavailabilities"] }
   | { type: "mergeReservations"; reservations: Reservation[]; clients: Client[] }

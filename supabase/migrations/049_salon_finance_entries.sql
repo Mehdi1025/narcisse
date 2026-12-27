@@ -9,12 +9,26 @@ create table public.finance_entries (
   amount_cents integer not null,
   currency text not null default 'EUR',
   reservation_id uuid references public.reservations (id) on delete set null,
-  payment_method text not null check (payment_method in ('carte', 'especes', 'autre')),
+  payment_method text not null check (payment_method in ('carte', 'especes', 'autre', 'offert')),
   note text not null default '',
   recorded_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
-  constraint finance_entries_amount_nonzero check (amount_cents <> 0)
+  constraint finance_entries_amount_nonzero check (
+    amount_cents <> 0
+    or (kind = 'salon_encaissement' and payment_method = 'offert')
+  )
 );
+
+alter table public.workshop_registrations
+  add column if not exists amount_paid_cents integer check (amount_paid_cents is null or amount_paid_cents >= 0);
+
+update public.workshop_registrations wr
+set amount_paid_cents = w.price_cents
+from public.workshops w
+where w.id = wr.workshop_id
+  and wr.paid_at is not null
+  and wr.amount_paid_cents is null
+  and wr.status not in ('cancelled', 'pending_payment');
 
 create index finance_entries_recorded_at_idx on public.finance_entries (recorded_at desc);
 create index finance_entries_reservation_idx on public.finance_entries (reservation_id) where reservation_id is not null;
@@ -43,15 +57,32 @@ select
   o.id,
   'boutique'::text,
   'boutique'::text,
-  case when o.payment_status = 'refunded' then 'boutique_remboursement' else 'boutique_encaissement' end,
-  case when o.payment_status = 'refunded' then -o.total_cents else o.total_cents end,
+  'boutique_encaissement'::text,
+  o.total_cents,
   'carte'::text,
-  coalesce(o.refunded_at, o.paid_at, o.created_at),
+  o.paid_at,
   o.id,
   'shop_order'::text,
   o.order_number
 from public.shop_orders o
-where o.payment_status in ('paid', 'refunded') and (o.paid_at is not null or o.refunded_at is not null)
+where o.payment_status in ('paid', 'refunded')
+  and o.paid_at is not null
+
+union all
+
+select
+  o.id,
+  'boutique'::text,
+  'boutique'::text,
+  'boutique_remboursement'::text,
+  -o.total_cents,
+  'carte'::text,
+  o.refunded_at,
+  o.id,
+  'shop_order'::text,
+  o.order_number
+from public.shop_orders o
+where o.refunded_at is not null
 
 union all
 
@@ -59,16 +90,34 @@ select
   wr.id,
   'atelier'::text,
   'sociale'::text,
-  case when wr.refunded_at is not null then 'atelier_remboursement' else 'atelier_encaissement' end,
-  case when wr.refunded_at is not null then -w.price_cents else w.price_cents end,
+  'atelier_encaissement'::text,
+  coalesce(wr.amount_paid_cents, w.price_cents),
   'carte'::text,
-  coalesce(wr.refunded_at, wr.paid_at, wr.created_at),
+  wr.paid_at,
   wr.id,
   'workshop_registration'::text,
   w.title
 from public.workshop_registrations wr
 join public.workshops w on w.id = wr.workshop_id
-where wr.paid_at is not null and wr.status not in ('cancelled', 'pending_payment');
+where wr.paid_at is not null
+  and wr.status not in ('cancelled', 'pending_payment')
+
+union all
+
+select
+  wr.id,
+  'atelier'::text,
+  'sociale'::text,
+  'atelier_remboursement'::text,
+  -coalesce(wr.amount_paid_cents, w.price_cents),
+  'carte'::text,
+  wr.refunded_at,
+  wr.id,
+  'workshop_registration'::text,
+  w.title
+from public.workshop_registrations wr
+join public.workshops w on w.id = wr.workshop_id
+where wr.refunded_at is not null;
 
 revoke all on public.finance_entries_all from public, anon, authenticated;
 grant select on public.finance_entries_all to service_role;
@@ -138,8 +187,12 @@ begin
     if admin then
       amt := p_amount_cents;
       meth := nullif(trim(coalesce(p_payment_method, '')), '');
-      if amt is null or amt <= 0 then raise exception 'ENCAISSEMENT_REQUIS'; end if;
-      if meth is null or meth not in ('carte', 'especes', 'autre') then raise exception 'MOYEN_PAIEMENT_INVALIDE'; end if;
+      if amt is null or amt < 0 then raise exception 'ENCAISSEMENT_REQUIS'; end if;
+      if amt = 0 then
+        if meth is distinct from 'offert' then raise exception 'MOYEN_PAIEMENT_INVALIDE'; end if;
+      elsif meth is null or meth not in ('carte', 'especes', 'autre') then
+        raise exception 'MOYEN_PAIEMENT_INVALIDE';
+      end if;
     elsif public.is_prestataire() then
       amt := p_amount_cents;
       meth := nullif(trim(coalesce(p_payment_method, '')), '');
@@ -164,7 +217,7 @@ begin
   where id = p_id
   returning * into r;
 
-  if p_status = 'terminee' and amt is not null and amt > 0 and meth is not null then
+  if p_status = 'terminee' and amt is not null and meth is not null and (amt > 0 or meth = 'offert') then
     if not exists (select 1 from public.finance_entries where reservation_id = r.id and kind = 'salon_encaissement') then
       insert into public.finance_entries (kind, amount_cents, reservation_id, payment_method, recorded_at)
       values ('salon_encaissement', amt, r.id, meth, now());
@@ -177,6 +230,80 @@ $$;
 
 revoke all on function public.transition_salon_reservation(uuid, public.reservation_status, text, integer, text) from public, anon;
 grant execute on function public.transition_salon_reservation(uuid, public.reservation_status, text, integer, text) to authenticated, service_role;
+
+drop function if exists public.confirm_workshop_registration_payment(uuid, text, text);
+
+create or replace function public.confirm_workshop_registration_payment(
+  p_registration_id uuid,
+  p_stripe_session_id text default null,
+  p_stripe_payment_intent_id text default null,
+  p_amount_cents integer default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.workshop_registrations%rowtype;
+  w public.workshops%rowtype;
+  taken int;
+  st public.workshop_registration_status;
+  pos int;
+  amt int;
+begin
+  select * into r from workshop_registrations where id = p_registration_id for update;
+  if not found then
+    raise exception 'Inscription introuvable';
+  end if;
+
+  if r.status in ('registered', 'waitlist', 'attended') and r.paid_at is not null then
+    return jsonb_build_object('id', r.id, 'status', r.status, 'waitlist_position', r.waitlist_position, 'already', true);
+  end if;
+
+  if r.status <> 'pending_payment' then
+    raise exception 'Inscription non en attente de paiement';
+  end if;
+
+  select * into w from workshops where id = r.workshop_id;
+  if w.status <> 'published' or w.ends_at <= now() then
+    raise exception 'Atelier indisponible';
+  end if;
+
+  amt := coalesce(p_amount_cents, w.price_cents);
+  if amt is null or amt < 0 then
+    raise exception 'Montant atelier invalide';
+  end if;
+
+  select count(*)::int into taken from workshop_registrations
+    where workshop_id = r.workshop_id and status in ('registered', 'attended');
+
+  if taken < w.capacity then
+    st := 'registered';
+    pos := null;
+  else
+    st := 'waitlist';
+    select coalesce(max(waitlist_position), 0) + 1 into pos from workshop_registrations
+      where workshop_id = r.workshop_id and status = 'waitlist';
+  end if;
+
+  update workshop_registrations
+  set
+    status = st,
+    waitlist_position = pos,
+    paid_at = coalesce(paid_at, now()),
+    amount_paid_cents = coalesce(amount_paid_cents, amt),
+    stripe_checkout_session_id = coalesce(nullif(trim(p_stripe_session_id), ''), stripe_checkout_session_id),
+    stripe_payment_intent_id = coalesce(nullif(trim(p_stripe_payment_intent_id), ''), stripe_payment_intent_id)
+  where id = p_registration_id
+  returning * into r;
+
+  return jsonb_build_object('id', r.id, 'status', st, 'waitlist_position', pos);
+end;
+$$;
+
+revoke all on function public.confirm_workshop_registration_payment(uuid, text, text, integer) from public, anon, authenticated;
+grant execute on function public.confirm_workshop_registration_payment(uuid, text, text, integer) to service_role;
 
 -- ─── Assertion lot Q (049) ───
 do $$

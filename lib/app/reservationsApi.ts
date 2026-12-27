@@ -107,7 +107,7 @@ export async function apiPatchReservationStatus(
   id: string,
   status: ReservationStatus,
   note?: string,
-  payment?: { amount_cents: number; payment_method: "carte" | "especes" | "autre" },
+  payment?: { amount_cents: number; payment_method: "carte" | "especes" | "autre" | "offert" },
 ): Promise<void> {
   const res = await fetch(`/api/reservations/${id}`, {
     method: "PATCH",

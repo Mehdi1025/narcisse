@@ -14,7 +14,10 @@ const MESSAGES: Record<string, { status: number; message: string }> = {
   JETON_INVALIDE: { status: 404, message: "Lien de gestion invalide ou expiré." },
   RDV_TERMINE: { status: 400, message: "Ce rendez-vous ne peut plus être modifié en ligne." },
   ENCAISSEMENT_REQUIS: { status: 400, message: "Indiquez le montant encaissé pour clôturer le rendez-vous." },
-  MOYEN_PAIEMENT_INVALIDE: { status: 400, message: "Moyen de paiement invalide (carte, espèces ou autre)." },
+  MOYEN_PAIEMENT_INVALIDE: {
+    status: 400,
+    message: "Moyen de paiement invalide (carte, espèces, autre, ou offert si montant 0 €).",
+  },
 };
 
 const GENERIC = { status: 400, message: "Réservation impossible pour ce créneau. Réessayez ou contactez le salon." };
