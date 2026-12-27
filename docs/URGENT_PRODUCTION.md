@@ -27,7 +27,11 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 21. `039_salon_reminder_email.sql` — rappel J-1 rendez-vous `confirmee`
 22. **`040_shop_audit_fixes.sql`** — EXECUTE sur RPC security definer, `refunded_at` commandes, rate limit, `ORDER_CANCELLED`
 23. **`041_rls_helpers_execute.sql`** — rétablit EXECUTE `authenticated` sur helpers RLS (`is_admin`, etc.)
-24. **`042_salon_hardening.sql`** — validation créneaux, verrous, exclusion, transitions, absences RLS
+24. **`042_salon_hardening.sql`** — validation créneaux, verrous, exclusion, transitions, absences RLS — **déjà en prod** (SQL appliqué) ; **code** aligné après merge `lot-s` → `main` (déploiement Vercel **sans** nouvelle migration).
+
+25. **`043_admin_prestataires.sql`** puis **`044_salon_prestataires_n.sql`** — lot P (branche `lot-p`, **pas en prod** avant audit).
+
+> **042 déjà faite** — le contrôle ci-dessous ne sert qu’en cas de ré-application sur une autre base :
 
 > **Avant 042 — contrôle chevauchements (obligatoire)** :
 
@@ -127,6 +131,12 @@ order by routine_name, grantee;
 - **Sign up** : désactivé pour le public
 - Confirm email : selon politique choisie
 - Mots de passe de démo : changés en prod (`npm run passwords:demo` ne doit plus servir en prod)
+- **Admin en `@narcisse.local`** : ne reçoit aucun e-mail (invitation, recovery). Avant le « mot de passe oublié » en prod, remplacer par un **vrai e-mail** : *Authentication → Users* → modifier l’utilisateur admin (ou recréer le lien `profiles` / Auth).
+
+### Smoke test après déploiement lot-s (code = 042)
+
+1. Lina ou T2 : **Commencer** puis **Terminer** un RDV du jour (RPC transition, plus de PATCH direct).
+2. Réservation **en ligne** de test : message FR, créneaux heure Paris, 409 si créneau pris.
 
 ## Variables d’environnement
 
