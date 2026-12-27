@@ -153,6 +153,18 @@ export type SalonClosureTableRow = {
   created_at: string;
 };
 
+export type FinanceEntryTableRow = {
+  id: string;
+  kind: string;
+  amount_cents: number;
+  currency: string;
+  reservation_id: string | null;
+  payment_method: string;
+  note: string;
+  recorded_at: string;
+  created_at: string;
+};
+
 export type SalonClientTableRow = {
   id: string;
   name: string;
@@ -247,6 +259,12 @@ export type Database = {
         Row: SalonClosureTableRow;
         Insert: Omit<SalonClosureTableRow, "id" | "created_at"> & { id?: string; created_at?: string };
         Update: Partial<SalonClosureTableRow>;
+        Relationships: [];
+      };
+      finance_entries: {
+        Row: FinanceEntryTableRow;
+        Insert: Omit<FinanceEntryTableRow, "id" | "created_at"> & { id?: string; created_at?: string };
+        Update: Partial<FinanceEntryTableRow>;
         Relationships: [];
       };
       clients: {

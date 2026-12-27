@@ -24,7 +24,7 @@ export const NAV: Record<"admin" | "prestataire", NavItem[]> = {
     { id: "notifications", label: "Notifications", icon: "bell" },
     { id: "boutique", label: "Boutique", icon: "bag" },
     { id: "events", label: "Événements", icon: "spark" },
-    { id: "finances", label: "Finances", icon: "euro", soon: true },
+    { id: "finances", label: "Finances", icon: "euro" },
     { id: "settings", label: "Paramètres", icon: "gear" },
   ],
   prestataire: [

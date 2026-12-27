@@ -33,7 +33,7 @@ const VIEWS: Item[] = [
   { id: "notifications", label: "Notifications", short: "Alertes", icon: Bell, description: "Demandes et alertes venant de l'équipe.", hint: "Quoi de neuf dans l'équipe ?" },
   { id: "boutique", label: "Boutique", short: "Boutique", icon: ShoppingBag, description: "Catalogue e-commerce : produits, vitrine et collection.", hint: "Ajouter ou publier un produit…" },
   { id: "events", label: "Événements", short: "Évén.", icon: Sparkles, description: "Valider les ateliers proposés par l'équipe et suivre les inscriptions.", hint: "Quels ateliers sont à valider ?" },
-  { id: "finances", label: "Finances", short: "Finances", icon: Euro, description: "Encaissements et exports — module à venir.", hint: "Module à venir", soon: true },
+  { id: "finances", label: "Finances", short: "Finances", icon: Euro, description: "Encaissements salon et export comptable.", hint: "Exporter les encaissements du mois…" },
   { id: "settings", label: "Paramètres", short: "Réglages", icon: Settings, description: "Horaires, prestations et réservation en ligne.", hint: "Modifier les horaires ou une prestation…" },
 ];
 const DOCK = VIEWS.filter((v) =>
