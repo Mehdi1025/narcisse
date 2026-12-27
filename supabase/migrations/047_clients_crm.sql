@@ -1,5 +1,18 @@
 -- 047 — Lot Q2 schéma clients + hygiène EXECUTE (046) + retour comptoir
 
+create extension if not exists pgcrypto with schema extensions;
+do $$
+begin
+  if exists (
+    select 1 from pg_extension e
+    join pg_namespace n on n.oid = e.extnamespace
+    where e.extname = 'pgcrypto' and n.nspname <> 'extensions'
+  ) then
+    alter extension pgcrypto set schema extensions;
+  end if;
+end;
+$$;
+
 alter table public.clients
   add column if not exists notes text not null default '',
   add column if not exists marketing_consent boolean not null default false,
@@ -55,26 +68,31 @@ as $$
 declare
   src public.clients%rowtype;
   tgt public.clients%rowtype;
+  v_email text;
 begin
   if p_source = p_into then
-    raise exception 'Fusion impossible : même fiche';
+    raise exception 'FUSION_MEME_FICHE';
   end if;
 
   select * into src from public.clients where id = p_source for update;
-  if not found then raise exception 'Fiche source introuvable'; end if;
+  if not found then raise exception 'FUSION_SOURCE_INTROUVABLE'; end if;
   select * into tgt from public.clients where id = p_into for update;
-  if not found then raise exception 'Fiche cible introuvable'; end if;
+  if not found then raise exception 'FUSION_CIBLE_INTROUVABLE'; end if;
 
   if src.email is not null and tgt.email is not null and lower(trim(src.email)) <> lower(trim(tgt.email)) then
-    raise exception 'E-mails différents — fusion refusée';
+    raise exception 'FUSION_EMAIL_DIFFERENT';
   end if;
 
+  v_email := coalesce(tgt.email, src.email);
+
   update public.reservations set client_id = p_into where client_id = p_source;
+
+  update public.clients set email = null where id = p_source;
 
   update public.clients set
     name = coalesce(nullif(trim(tgt.name), ''), src.name),
     phone = coalesce(nullif(trim(tgt.phone), ''), src.phone),
-    email = coalesce(tgt.email, src.email),
+    email = v_email,
     notes = trim(both E'\n' from coalesce(nullif(trim(tgt.notes), ''), '') ||
       case when trim(src.notes) <> '' then E'\n[Fusion ' || to_char(now(), 'YYYY-MM-DD') || '] ' || trim(src.notes) else '' end)
   where id = p_into;
@@ -82,6 +100,74 @@ begin
   delete from public.clients where id = p_source;
 end;
 $$;
+
+create or replace function public.anonymize_client(p_client_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  c public.clients%rowtype;
+  em text;
+  anon_email text;
+begin
+  select * into c from public.clients where id = p_client_id for update;
+  if not found then raise exception 'CLIENT_INTROUVABLE'; end if;
+  if c.anonymized_at is not null then raise exception 'DEJA_ANONYMISEE'; end if;
+
+  if exists (
+    select 1 from public.reservations r
+    where r.client_id = p_client_id and r.status <> 'annulee' and r.start_at >= now()
+  ) then
+    raise exception 'ANONYMISATION_RDV_A_VENIR';
+  end if;
+
+  em := lower(trim(coalesce(c.email, '')));
+  if em <> '' and exists (
+    select 1
+    from public.workshop_registrations wr
+    join public.workshops w on w.id = wr.workshop_id
+    where lower(wr.email) = em
+      and wr.status <> 'cancelled'
+      and w.starts_at >= now()
+  ) then
+    raise exception 'ANONYMISATION_ATELIER_A_VENIR';
+  end if;
+
+  anon_email := left(p_client_id::text, 8) || '@anonymise.local';
+
+  update public.clients set
+    name = 'Cliente anonymisée',
+    phone = '—',
+    email = null,
+    notes = '',
+    marketing_consent = false,
+    anonymized_at = now()
+  where id = p_client_id;
+
+  if em <> '' then
+    update public.shop_orders set
+      customer_name = 'Anonyme',
+      customer_email = anon_email,
+      customer_phone = '—',
+      shipping_line1 = null,
+      shipping_line2 = null,
+      shipping_postal_code = null,
+      shipping_city = null
+    where lower(customer_email) = em;
+
+    update public.workshop_registrations set
+      full_name = 'Anonyme',
+      email = anon_email,
+      phone = null
+    where lower(email) = em;
+  end if;
+end;
+$$;
+
+revoke all on function public.anonymize_client(uuid) from public, anon, authenticated;
+grant execute on function public.anonymize_client(uuid) to service_role;
 
 revoke all on function public.merge_clients(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.merge_clients(uuid, uuid) to service_role;
@@ -220,7 +306,7 @@ begin
 end;
 $$;
 
--- ─── Assertion lot Q (047) ───
+-- ─── Assertion lot Q (047, même couverture que 046) ───
 do $$
 declare
   r record;
@@ -267,8 +353,17 @@ begin
   if has_function_privilege('anon', 'public.merge_clients(uuid,uuid)'::regprocedure, 'EXECUTE') then
     raise exception '047: merge_clients ne doit pas être exécutable par anon';
   end if;
+  if has_function_privilege('anon', 'public.anonymize_client(uuid)'::regprocedure, 'EXECUTE') then
+    raise exception '047: anonymize_client ne doit pas être exécutable par anon';
+  end if;
   if has_function_privilege('anon', 'public.salon_slot_within_opening_hours(timestamptz,timestamptz)'::regprocedure, 'EXECUTE') then
     raise exception '047: salon_slot_within_opening_hours ne doit pas être exécutable par anon';
+  end if;
+  if not exists (
+    select 1 from pg_extension e join pg_namespace n on n.oid = e.extnamespace
+    where e.extname = 'pgcrypto' and n.nspname = 'extensions'
+  ) then
+    raise exception '047: pgcrypto doit être dans le schéma extensions';
   end if;
 end;
 $$;

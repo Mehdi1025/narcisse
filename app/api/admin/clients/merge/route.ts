@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
+import { mapMergeClientsError } from "@/lib/clients/mapMergeError";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(request: Request) {
@@ -21,6 +22,6 @@ export async function POST(request: Request) {
 
   const db = createAdminClient();
   const { error } = await db.rpc("merge_clients", { p_source: sourceId, p_into: intoId });
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return NextResponse.json({ error: mapMergeClientsError(error) }, { status: 400 });
   return NextResponse.json({ ok: true, intoId });
 }

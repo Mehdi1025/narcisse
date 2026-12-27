@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reservationSettingsPatchSchema } from "@/lib/admin/schemas/settings";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { loadSalonCancelMinHours, loadSalonReservationPolicy } from "@/lib/salon/loadSalonSettings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -24,35 +25,25 @@ export async function PATCH(request: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
 
-  let json: Record<string, unknown>;
+  let json: unknown;
   try {
     json = await request.json();
   } catch {
     return NextResponse.json({ error: "Corps invalide" }, { status: 400 });
   }
+  const parsed = reservationSettingsPatchSchema.safeParse(json);
+  if (!parsed.success) return NextResponse.json({ error: "Données invalides" }, { status: 400 });
 
   const db = createAdminClient();
   try {
-    if ("minLeadMinutes" in json) {
-      const n = Number(json.minLeadMinutes);
-      if (!Number.isFinite(n) || n < 0 || n > 24 * 60) {
-        return NextResponse.json({ error: "minLeadMinutes invalide" }, { status: 400 });
-      }
-      await upsertIntSetting(db, "salon_min_lead_minutes", Math.round(n));
+    if (parsed.data.minLeadMinutes != null) {
+      await upsertIntSetting(db, "salon_min_lead_minutes", parsed.data.minLeadMinutes);
     }
-    if ("horizonDays" in json) {
-      const n = Number(json.horizonDays);
-      if (!Number.isFinite(n) || n < 1 || n > 365) {
-        return NextResponse.json({ error: "horizonDays invalide" }, { status: 400 });
-      }
-      await upsertIntSetting(db, "salon_horizon_days", Math.round(n));
+    if (parsed.data.horizonDays != null) {
+      await upsertIntSetting(db, "salon_horizon_days", parsed.data.horizonDays);
     }
-    if ("cancelMinHours" in json) {
-      const n = Number(json.cancelMinHours);
-      if (!Number.isFinite(n) || n < 0 || n > 168) {
-        return NextResponse.json({ error: "cancelMinHours invalide" }, { status: 400 });
-      }
-      await upsertIntSetting(db, "salon_cancel_min_hours", Math.round(n));
+    if (parsed.data.cancelMinHours != null) {
+      await upsertIntSetting(db, "salon_cancel_min_hours", parsed.data.cancelMinHours);
     }
     const [policy, cancelMinHours] = await Promise.all([loadSalonReservationPolicy(db), loadSalonCancelMinHours(db)]);
     return NextResponse.json({ ...policy, cancelMinHours });

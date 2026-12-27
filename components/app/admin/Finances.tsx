@@ -5,110 +5,121 @@ import { fmtDay } from "@/lib/app/rules";
 import { useToast } from "@/lib/app/store";
 import { Button, Card, Field } from "../ui";
 
-type Entry = {
-  id: string;
-  kind: string;
-  amount_cents: number;
-  payment_method: string;
-  reservation_id: string | null;
-  note: string;
-  recorded_at: string;
+type Summary = {
+  from: string;
+  to: string;
+  current: { total: number; byPole: Record<string, number>; byMethod: Record<string, number> };
+  previous: { total: number };
+  missingPayments: { id: string; start_at: string; service_id: string }[];
 };
 
 export default function AdminFinances() {
   const toast = useToast();
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [amountEuro, setAmountEuro] = useState("");
-  const [method, setMethod] = useState("especes");
-  const [reservationId, setReservationId] = useState("");
-  const [note, setNote] = useState("");
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [adjEuro, setAdjEuro] = useState("");
+  const [adjMethod, setAdjMethod] = useState<"carte" | "especes" | "autre">("especes");
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/admin/finance/entries", { credentials: "same-origin" });
+    const res = await fetch("/api/admin/finance/summary", { credentials: "same-origin" });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error ?? "Chargement impossible");
-    setEntries(json.entries ?? []);
+    setSummary(json as Summary);
   }, []);
 
   useEffect(() => {
-    void load().catch(() => toast("Impossible de charger les encaissements", "warn"));
+    void load().catch(() => toast("Impossible de charger les finances", "warn"));
   }, [load, toast]);
 
-  const total = entries.reduce((s, e) => s + e.amount_cents, 0);
+  const exportCsv = () => {
+    if (!summary) return;
+    window.location.href = `/api/admin/finance/export?from=${encodeURIComponent(summary.from)}&to=${encodeURIComponent(summary.to)}`;
+  };
 
-  const add = async () => {
-    const n = Number(amountEuro.replace(",", "."));
+  const addAdjustment = async () => {
+    const n = Number(adjEuro.replace(",", "."));
     if (!Number.isFinite(n) || n === 0) return toast("Montant invalide", "warn");
     const res = await fetch("/api/admin/finance/entries", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "salon_encaissement",
-        amount_cents: Math.round(n * 100),
-        payment_method: method,
-        reservation_id: reservationId.trim() || null,
-        note: note.trim(),
-      }),
+      body: JSON.stringify({ amount_cents: Math.round(n * 100), payment_method: adjMethod, note: "Ajustement manuel" }),
     });
     const json = await res.json();
-    if (!res.ok) return toast(json.error ?? "Enregistrement impossible", "warn");
-    setAmountEuro("");
-    setNote("");
-    setReservationId("");
-    toast("Encaissement enregistré");
+    if (!res.ok) return toast(json.error ?? "Erreur", "warn");
+    setAdjEuro("");
+    toast("Ajustement enregistré");
     await load();
   };
 
+  if (!summary) return <p className="text-encre/55">Chargement…</p>;
+
+  const delta = summary.current.total - summary.previous.total;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-[14px] text-encre/70">
-          Total affiché : <strong>{(total / 100).toFixed(2)} €</strong> ({entries.length} lignes)
+      <div className="flex flex-wrap gap-3">
+        <Button onClick={exportCsv}>Export CSV (;)</Button>
+        <p className="text-[14px] text-encre/70 self-center">
+          Période : {fmtDay(summary.from)} → {fmtDay(summary.to)}
         </p>
-        <a href="/api/admin/finance/export" className="app-input inline-flex px-4 py-2 text-[13px] hover:bg-encre/5">
-          Export CSV
-        </a>
       </div>
 
-      <Card title="Nouvel encaissement">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Montant (€)">
-            <input className="app-input" value={amountEuro} onChange={(e) => setAmountEuro(e.target.value)} />
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card title="Total période">
+          <p className="text-2xl font-medium">{(summary.current.total / 100).toFixed(2)} €</p>
+          <p className="text-[12px] text-encre/55">
+            vs période précédente : {delta >= 0 ? "+" : ""}
+            {(delta / 100).toFixed(2)} €
+          </p>
+        </Card>
+        <Card title="Par pôle">
+          <ul className="text-[13px]">
+            {Object.entries(summary.current.byPole).map(([k, v]) => (
+              <li key={k}>
+                {k} : {(v / 100).toFixed(2)} €
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Par moyen">
+          <ul className="text-[13px]">
+            {Object.entries(summary.current.byMethod).map(([k, v]) => (
+              <li key={k}>
+                {k} : {(v / 100).toFixed(2)} €
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      {summary.missingPayments.length > 0 && (
+        <Card title="Rendez-vous terminés sans encaissement">
+          <ul className="text-[13px] text-bordeaux">
+            {summary.missingPayments.map((r) => (
+              <li key={r.id}>
+                {fmtDay(r.start_at)} — {r.id.slice(0, 8)}…
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <Card title="Ajustement manuel">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Montant (€, peut être négatif)">
+            <input className="app-input" value={adjEuro} onChange={(e) => setAdjEuro(e.target.value)} />
           </Field>
-          <Field label="Moyen de paiement">
-            <select className="app-input" value={method} onChange={(e) => setMethod(e.target.value)}>
+          <Field label="Moyen">
+            <select className="app-input" value={adjMethod} onChange={(e) => setAdjMethod(e.target.value as typeof adjMethod)}>
               <option value="especes">Espèces</option>
               <option value="carte">Carte</option>
-              <option value="cheque">Chèque</option>
-              <option value="virement">Virement</option>
+              <option value="autre">Autre</option>
             </select>
           </Field>
-          <Field label="ID réservation (optionnel)">
-            <input className="app-input" value={reservationId} onChange={(e) => setReservationId(e.target.value)} placeholder="UUID" />
-          </Field>
-          <Field label="Note">
-            <input className="app-input" value={note} onChange={(e) => setNote(e.target.value)} />
-          </Field>
         </div>
-        <div className="mt-4 flex justify-end">
-          <Button onClick={() => void add()}>Enregistrer</Button>
+        <div className="mt-4">
+          <Button onClick={() => void addAdjustment()}>Enregistrer</Button>
         </div>
-      </Card>
-
-      <Card title="Journal">
-        <ul className="divide-y divide-encre/8 text-[13px]">
-          {entries.map((e) => (
-            <li key={e.id} className="flex flex-wrap justify-between gap-2 py-3">
-              <span>
-                {fmtDay(e.recorded_at)} · {e.kind} · {e.payment_method}
-                {e.reservation_id ? ` · RDV ${e.reservation_id.slice(0, 8)}…` : ""}
-              </span>
-              <span className="font-medium">{(e.amount_cents / 100).toFixed(2)} €</span>
-            </li>
-          ))}
-          {entries.length === 0 && <li className="py-4 text-encre/50">Aucun encaissement.</li>}
-        </ul>
       </Card>
     </div>
   );

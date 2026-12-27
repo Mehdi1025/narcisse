@@ -25,7 +25,13 @@ export type Action =
       start: string;
       preference: WorkerId | null;
     }
-  | { type: "setReservationStatus"; id: string; status: Reservation["status"]; by: Profile }
+  | {
+      type: "setReservationStatus";
+      id: string;
+      status: Reservation["status"];
+      by: Profile;
+      payment?: { amount_cents: number; payment_method: "carte" | "especes" | "autre" };
+    }
   | { type: "mergeUnavailabilities"; unavailabilities: AppState["unavailabilities"] }
   | { type: "mergeReservations"; reservations: Reservation[]; clients: Client[] }
   | { type: "mergeCatalog"; workers: Worker[]; services: Service[] };
@@ -134,7 +140,7 @@ export function StoreProvider({
             await refreshReservations();
             return;
           case "setReservationStatus":
-            await apiPatchReservationStatus(a.id, a.status);
+            await apiPatchReservationStatus(a.id, a.status, undefined, a.payment);
             await refreshReservations();
             return;
           default:

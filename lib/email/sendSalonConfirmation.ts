@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function sendSalonConfirmationEmail(
   reservationId: string,
-  opts?: { force?: boolean },
+  opts?: { force?: boolean; managementToken?: string | null },
 ): Promise<{ sent: boolean }> {
   const db = createAdminClient();
   const { data: res, error } = await db.from("reservations").select("*").eq("id", reservationId).maybeSingle();
@@ -31,7 +31,7 @@ export async function sendSalonConfirmationEmail(
     ends_at: res.end_at,
     worker_name: worker?.name ?? null,
     status: res.status,
-    management_token: res.management_token,
+    management_token: opts?.managementToken ?? null,
   });
 
   const result = await sendTransactionalEmail({ to: email, subject, html, text });

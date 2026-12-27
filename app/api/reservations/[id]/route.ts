@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { requirePrestataire } from "@/lib/auth/requirePrestataire";
 import { sendSalonCancellationEmail } from "@/lib/email/sendSalonCancellation";
 import { sendSalonConfirmationEmail } from "@/lib/email/sendSalonConfirmation";
+import { reservationPatchSchema } from "@/lib/admin/schemas/finance";
 import { mapSalonRpcError } from "@/lib/salon/mapSalonRpcError";
 import type { WorkerId } from "@/lib/app/types";
 
@@ -10,12 +11,15 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, ctx: Ctx) {
   const { id } = await ctx.params;
-  let json: { status?: string; assignWorkerId?: WorkerId; note?: string };
+  let body: unknown;
   try {
-    json = await request.json();
+    body = await request.json();
   } catch {
     return NextResponse.json({ error: "Corps invalide" }, { status: 400 });
   }
+  const parsed = reservationPatchSchema.safeParse(body);
+  if (!parsed.success) return NextResponse.json({ error: "Données invalides" }, { status: 400 });
+  const json = parsed.data;
 
   const admin = await requireAdmin();
   if (!("error" in admin)) {
@@ -42,6 +46,8 @@ export async function PATCH(request: Request, ctx: Ctx) {
       p_id: id,
       p_status: json.status,
       p_note: json.note ?? null,
+      p_amount_cents: json.amount_cents ?? null,
+      p_payment_method: json.payment_method ?? null,
     });
     if (error) {
       const mapped = mapSalonRpcError(error);
@@ -67,6 +73,8 @@ export async function PATCH(request: Request, ctx: Ctx) {
     p_id: id,
     p_status: json.status,
     p_note: json.note ?? null,
+    p_amount_cents: json.amount_cents ?? null,
+    p_payment_method: json.payment_method ?? null,
   });
   if (error) {
     const mapped = mapSalonRpcError(error);

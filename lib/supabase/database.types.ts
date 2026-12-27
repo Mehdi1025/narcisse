@@ -165,6 +165,19 @@ export type FinanceEntryTableRow = {
   created_at: string;
 };
 
+export type FinanceEntryAllRow = {
+  id: string;
+  channel: string;
+  pole: string;
+  kind: string;
+  amount_cents: number;
+  payment_method: string;
+  recorded_at: string;
+  ref_id: string | null;
+  ref_type: string;
+  label: string;
+};
+
 export type SalonClientTableRow = {
   id: string;
   name: string;
@@ -191,7 +204,8 @@ export type SalonReservationTableRow = {
   confirmation_email_sent_at: string | null;
   reminder_email_sent_at: string | null;
   cancellation_email_sent_at: string | null;
-  management_token: string;
+  management_token_hash: string;
+  cancelled_worker_id: string | null;
   created_at: string;
 };
 
@@ -229,6 +243,7 @@ export type UnavailabilityTableRow = {
 export type NotificationTableRow = {
   id: string;
   recipient: AppRole;
+  recipient_worker_id: string | null;
   body: string;
   at: string;
   read: boolean;
@@ -263,8 +278,18 @@ export type Database = {
       };
       finance_entries: {
         Row: FinanceEntryTableRow;
-        Insert: Omit<FinanceEntryTableRow, "id" | "created_at"> & { id?: string; created_at?: string };
+        Insert: Omit<FinanceEntryTableRow, "id" | "created_at" | "recorded_at"> & {
+          id?: string;
+          created_at?: string;
+          recorded_at?: string;
+        };
         Update: Partial<FinanceEntryTableRow>;
+        Relationships: [];
+      };
+      finance_entries_all: {
+        Row: FinanceEntryAllRow;
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
         Relationships: [];
       };
       clients: {
@@ -296,7 +321,12 @@ export type Database = {
       };
       notifications: {
         Row: NotificationTableRow;
-        Insert: Omit<NotificationTableRow, "id" | "at" | "read"> & { id?: string; at?: string; read?: boolean };
+        Insert: Omit<NotificationTableRow, "id" | "at" | "read" | "recipient_worker_id"> & {
+          id?: string;
+          at?: string;
+          read?: boolean;
+          recipient_worker_id?: string | null;
+        };
         Update: Partial<NotificationTableRow>;
         Relationships: [];
       };
@@ -575,8 +605,18 @@ export type Database = {
         Returns: Record<string, unknown>;
       };
       transition_salon_reservation: {
-        Args: { p_id: string; p_status: string; p_note?: string | null };
+        Args: {
+          p_id: string;
+          p_status: string;
+          p_note?: string | null;
+          p_amount_cents?: number | null;
+          p_payment_method?: string | null;
+        };
         Returns: Record<string, unknown>;
+      };
+      anonymize_client: {
+        Args: { p_client_id: string };
+        Returns: void;
       };
       list_salon_reminder_reservation_ids: {
         Args: Record<string, never>;

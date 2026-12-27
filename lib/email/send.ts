@@ -30,10 +30,15 @@ export async function sendTransactionalEmail(input: {
     return { sent: false, reason: "EMAIL_FROM manquant" };
   }
 
+  const to = input.to.trim().toLowerCase();
+  if (to.endsWith("@anonymise.local")) {
+    return { sent: false, reason: "destinataire_anonymise" };
+  }
+
   const resend = new Resend(apiKey);
   const { data, error } = await resend.emails.send({
     from,
-    to: input.to,
+    to,
     subject: input.subject,
     html: input.html,
     text: input.text,

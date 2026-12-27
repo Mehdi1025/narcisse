@@ -33,4 +33,25 @@ as $$
 $$;
 
 grant usage on schema public to anon, authenticated, service_role;
+grant usage on schema extensions to postgres, anon, authenticated, service_role;
 grant usage on schema auth to postgres;
+
+-- Aligné Supabase : pgcrypto dans extensions + search_path base
+create extension if not exists pgcrypto with schema extensions;
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pgcrypto' and extnamespace <> 'extensions'::regnamespace) then
+    alter extension pgcrypto set schema extensions;
+  end if;
+end;
+$$;
+
+do $$
+declare
+  v_db text := current_database();
+begin
+  execute format('alter database %I set search_path to %L', v_db, '$user, public, extensions');
+end;
+$$;
+
+set search_path to "$user", public, extensions;

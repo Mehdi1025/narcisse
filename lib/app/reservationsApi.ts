@@ -107,12 +107,18 @@ export async function apiPatchReservationStatus(
   id: string,
   status: ReservationStatus,
   note?: string,
+  payment?: { amount_cents: number; payment_method: "carte" | "especes" | "autre" },
 ): Promise<void> {
   const res = await fetch(`/api/reservations/${id}`, {
     method: "PATCH",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ status, note }),
+    body: JSON.stringify({
+      status,
+      note,
+      amount_cents: payment?.amount_cents,
+      payment_method: payment?.payment_method,
+    }),
   });
   const json = await res.json();
   if (!res.ok) throw new Error(json.error ?? "Mise à jour impossible");

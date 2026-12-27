@@ -65,10 +65,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: mapped.message }, { status: mapped.status });
   }
 
-  const row = data as { id?: string; worker_id?: string | null; start_at?: string } | null;
+  const row = data as { id?: string; worker_id?: string | null; start_at?: string; management_token?: string } | null;
   if (row?.id) {
     try {
-      await sendSalonConfirmationEmail(row.id);
+      await sendSalonConfirmationEmail(row.id, { managementToken: row.management_token ?? null });
     } catch (e) {
       console.error("salon_confirmation_email", e instanceof Error ? e.message : e);
     }

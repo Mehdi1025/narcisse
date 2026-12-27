@@ -21,6 +21,7 @@ export default function Today({ me, go }: { me: WorkerId; go: (v: ViewId) => voi
   const toast = useToast();
   const now = useNow();
   const [incident, setIncident] = useState(false);
+  const [finish, setFinish] = useState<Reservation | null>(null);
   const w = state.workers.find((x) => x.id === me)!;
 
   const mine = state.reservations
@@ -69,7 +70,7 @@ export default function Today({ me, go }: { me: WorkerId; go: (v: ViewId) => voi
               </div>
               <div className="mt-5 flex flex-wrap gap-2">
                 {current ? (
-                  <button onClick={() => act(current, "terminee", "Rendez-vous terminé")} className="inline-flex h-11 items-center gap-2 rounded-full bg-ivoire px-6 text-[14px] font-medium text-encre transition-colors hover:bg-rose">
+                  <button onClick={() => setFinish(current)} className="inline-flex h-11 items-center gap-2 rounded-full bg-ivoire px-6 text-[14px] font-medium text-encre transition-colors hover:bg-rose">
                     <Icon name="check" size={16} /> Terminer le soin
                   </button>
                 ) : (
@@ -127,7 +128,70 @@ export default function Today({ me, go }: { me: WorkerId; go: (v: ViewId) => voi
       </div>
 
       <IncidentModal open={incident} onClose={() => setIncident(false)} me={me} />
+      <FinishCareModal open={!!finish} r={finish} onClose={() => setFinish(null)} />
     </div>
+  );
+}
+
+function FinishCareModal({ open, r, onClose }: { open: boolean; r: Reservation | null; onClose: () => void }) {
+  const { dispatch } = useStore();
+  const toast = useToast();
+  const [withPay, setWithPay] = useState(false);
+  const [euro, setEuro] = useState("");
+  const [method, setMethod] = useState<"carte" | "especes" | "autre">("carte");
+
+  if (!r) return null;
+
+  return (
+    <Modal open={open} onClose={onClose} title="Terminer le soin">
+      <p className="mb-3 text-[13px] text-encre/65">L&apos;encaissement est facultatif pour vous ; l&apos;administratrice pourra le saisir ensuite.</p>
+      <label className="mb-3 flex items-center gap-2 text-[13px]">
+        <input type="checkbox" checked={withPay} onChange={(e) => setWithPay(e.target.checked)} />
+        Saisir un encaissement
+      </label>
+      {withPay && (
+        <div className="mb-4 space-y-3">
+          <Field label="Montant (€)">
+            <input className="app-input" value={euro} onChange={(e) => setEuro(e.target.value)} />
+          </Field>
+          <Field label="Moyen">
+            <select className="app-input" value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+              <option value="carte">Carte</option>
+              <option value="especes">Espèces</option>
+              <option value="autre">Autre</option>
+            </select>
+          </Field>
+        </div>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" onClick={onClose}>
+          Annuler
+        </Button>
+        <Button
+          onClick={() => {
+            let payment: { amount_cents: number; payment_method: "carte" | "especes" | "autre" } | undefined;
+            if (withPay) {
+              const n = Number(euro.replace(",", "."));
+              if (!Number.isFinite(n) || n <= 0) return toast("Montant invalide", "warn");
+              payment = { amount_cents: Math.round(n * 100), payment_method: method };
+            }
+            void (async () => {
+              try {
+                await dispatch({ type: "setReservationStatus", id: r.id, status: "terminee", by: "prestataire", payment });
+                toast("Rendez-vous terminé", "ok");
+                setWithPay(false);
+                setEuro("");
+                onClose();
+              } catch (e) {
+                toast(e instanceof Error ? e.message : "Mise à jour impossible", "warn");
+              }
+            })();
+          }}
+        >
+          Confirmer
+        </Button>
+      </div>
+    </Modal>
   );
 }
 

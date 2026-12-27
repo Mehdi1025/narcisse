@@ -17,12 +17,12 @@ type ClientRow = {
 
 type ClientDetail = ClientRow & { notes: string; updated_at: string };
 
-type ReservationRow = {
-  id: string;
-  start_at: string;
-  end_at: string;
-  status: string;
-  service_id: string;
+type Indicators = {
+  honored: number;
+  absences: number;
+  cancellations: number;
+  lastVisit: string | null;
+  spendCents: number;
 };
 
 export default function AdminClients() {
@@ -30,8 +30,12 @@ export default function AdminClients() {
   const [q, setQ] = useState("");
   const [list, setList] = useState<ClientRow[]>([]);
   const [detail, setDetail] = useState<ClientDetail | null>(null);
-  const [reservations, setReservations] = useState<ReservationRow[]>([]);
-  const [mergeTarget, setMergeTarget] = useState<string>("");
+  const [indicators, setIndicators] = useState<Indicators | null>(null);
+  const [reservations, setReservations] = useState<unknown[]>([]);
+  const [orders, setOrders] = useState<unknown[]>([]);
+  const [workshops, setWorkshops] = useState<unknown[]>([]);
+  const [mergeQuery, setMergeQuery] = useState("");
+  const [mergeCandidates, setMergeCandidates] = useState<ClientRow[]>([]);
   const [mergeOpen, setMergeOpen] = useState(false);
 
   const search = useCallback(async () => {
@@ -52,6 +56,9 @@ export default function AdminClients() {
     if (!res.ok) return toast(json.error ?? "Fiche introuvable", "warn");
     setDetail(json.client);
     setReservations(json.reservations ?? []);
+    setOrders(json.shop_orders ?? []);
+    setWorkshops(json.workshop_registrations ?? []);
+    setIndicators(json.indicators ?? null);
   };
 
   const saveDetail = async () => {
@@ -85,19 +92,28 @@ export default function AdminClients() {
     await search();
   };
 
-  const doMerge = async () => {
-    if (!detail || !mergeTarget) return;
+  const searchMerge = async () => {
+    const qm = mergeQuery.trim();
+    if (qm.length < 2) return setMergeCandidates([]);
+    const res = await fetch(`/api/admin/clients?q=${encodeURIComponent(qm)}`, { credentials: "same-origin" });
+    const json = await res.json();
+    setMergeCandidates((json.clients ?? []).filter((c: ClientRow) => c.id !== detail?.id));
+  };
+
+  const doMerge = async (sourceId: string) => {
+    if (!detail) return;
     const res = await fetch("/api/admin/clients/merge", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sourceId: mergeTarget, intoId: detail.id }),
+      body: JSON.stringify({ sourceId, intoId: detail.id }),
     });
     const json = await res.json();
     if (!res.ok) return toast(json.error ?? "Fusion impossible", "warn");
     toast("Fiches fusionnées");
     setMergeOpen(false);
-    setMergeTarget("");
+    setMergeQuery("");
+    setMergeCandidates([]);
     await openDetail(detail.id);
     await search();
   };
@@ -109,9 +125,6 @@ export default function AdminClients() {
           <input className="app-input min-w-[240px]" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void search()} />
         </Field>
         <Button onClick={() => void search()}>Rechercher</Button>
-        <a href="/api/admin/clients/export" className="app-input inline-flex items-center px-4 py-2 text-[13px] hover:bg-encre/5">
-          Export CSV
-        </a>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -170,16 +183,35 @@ export default function AdminClients() {
                   Fermer
                 </Button>
               </div>
+              {indicators && (
+                <dl className="grid grid-cols-2 gap-2 rounded-xl bg-voile/70 p-3 text-[12px]">
+                  <div>RDV honorés : {indicators.honored}</div>
+                  <div>Absences : {indicators.absences}</div>
+                  <div>Annulations : {indicators.cancellations}</div>
+                  <div>Dépenses : {(indicators.spendCents / 100).toFixed(2)} €</div>
+                  <div className="col-span-2">
+                    Dernière visite : {indicators.lastVisit ? fmtDay(indicators.lastVisit) : "—"}
+                  </div>
+                </dl>
+              )}
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  window.open(`/api/admin/clients/${detail.id}/export`, "_blank");
+                }}
+              >
+                Export JSON (fiche complète)
+              </Button>
               <div className="border-t border-encre/10 pt-4">
-                <p className="app-label mb-2">Derniers rendez-vous</p>
-                <ul className="space-y-1 text-[12.5px] text-encre/70">
-                  {reservations.map((r) => (
+                <p className="app-label mb-2">Rendez-vous ({reservations.length})</p>
+                <ul className="max-h-32 space-y-1 overflow-auto text-[12.5px] text-encre/70">
+                  {(reservations as { id: string; start_at: string; status: string }[]).map((r) => (
                     <li key={r.id}>
                       {fmtDay(r.start_at)} {fmtTime(r.start_at)} · {r.status}
                     </li>
                   ))}
-                  {reservations.length === 0 && <li>Aucun rendez-vous</li>}
                 </ul>
+                <p className="app-label mb-2 mt-3">Commandes ({orders.length}) · Ateliers ({workshops.length})</p>
               </div>
             </div>
           </Card>
@@ -187,15 +219,26 @@ export default function AdminClients() {
       </div>
 
       <Modal open={mergeOpen} onClose={() => setMergeOpen(false)} title="Fusionner vers cette fiche">
-        <p className="mb-3 text-[13px] text-encre/65">La fiche source sera supprimée ; ses rendez-vous sont rattachés à {detail?.name}.</p>
-        <Field label="ID de la fiche source">
-          <input className="app-input" value={mergeTarget} onChange={(e) => setMergeTarget(e.target.value)} placeholder="UUID" />
+        <p className="mb-3 text-[13px] text-encre/65">La fiche source sera supprimée ; fusion vers {detail?.name}.</p>
+        <Field label="Rechercher la fiche source">
+          <input className="app-input" value={mergeQuery} onChange={(e) => setMergeQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void searchMerge()} />
         </Field>
+        <Button variant="ghost" onClick={() => void searchMerge()}>
+          Rechercher
+        </Button>
+        <ul className="mt-2 max-h-40 overflow-auto text-[13px]">
+          {mergeCandidates.map((c) => (
+            <li key={c.id}>
+              <button type="button" className="w-full py-2 text-left hover:bg-voile/80" onClick={() => void doMerge(c.id)}>
+                {c.name} · {c.email ?? c.phone}
+              </button>
+            </li>
+          ))}
+        </ul>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setMergeOpen(false)}>
             Annuler
           </Button>
-          <Button onClick={() => void doMerge()}>Fusionner</Button>
         </div>
       </Modal>
     </div>

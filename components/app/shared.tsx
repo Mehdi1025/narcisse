@@ -231,6 +231,7 @@ export function ReservationDrawer({ r, onClose }: { r: Reservation | null; onClo
             <AssignReasons r={live} />
           </div>
         )}
+        {live.status === "en_cours" && <CompleteSalonPayment r={live} onClose={onClose} />}
         {["a_affecter", "confirmee"].includes(live.status) && (
           <Button
             variant="danger"
@@ -251,6 +252,54 @@ export function ReservationDrawer({ r, onClose }: { r: Reservation | null; onClo
         )}
       </div>
     </Drawer>
+  );
+}
+
+function CompleteSalonPayment({ r, onClose }: { r: Reservation; onClose: () => void }) {
+  const { dispatch } = useStore();
+  const toast = useToast();
+  const [euro, setEuro] = useState("");
+  const [method, setMethod] = useState<"carte" | "especes" | "autre">("carte");
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-encre/10 p-4">
+      <p className="app-label">Clôturer le rendez-vous (encaissement obligatoire)</p>
+      <label className="block text-[13px]">
+        Montant (€)
+        <input className="app-input mt-1 w-full" value={euro} onChange={(e) => setEuro(e.target.value)} />
+      </label>
+      <label className="block text-[13px]">
+        Moyen
+        <select className="app-input mt-1 w-full" value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+          <option value="carte">Carte</option>
+          <option value="especes">Espèces</option>
+          <option value="autre">Autre</option>
+        </select>
+      </label>
+      <Button
+        onClick={() => {
+          const n = Number(euro.replace(",", "."));
+          if (!Number.isFinite(n) || n <= 0) return toast("Montant invalide", "warn");
+          void (async () => {
+            try {
+              await dispatch({
+                type: "setReservationStatus",
+                id: r.id,
+                status: "terminee",
+                by: "admin",
+                payment: { amount_cents: Math.round(n * 100), payment_method: method },
+              });
+              toast("Rendez-vous terminé et encaissé");
+              onClose();
+            } catch (e) {
+              toast(e instanceof Error ? e.message : "Clôture impossible", "warn");
+            }
+          })();
+        }}
+      >
+        Terminer et encaisser
+      </Button>
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { listReservationsOverlappingClosure, reassignBeforeClosure } from "@/lib/salon/closureImpact";
+import { closurePostSchema } from "@/lib/admin/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function GET() {
@@ -21,17 +22,18 @@ export async function POST(request: Request) {
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
 
-  let json: { startAt?: string; endAt?: string; reason?: string; reassign?: boolean };
+  let json: unknown;
   try {
     json = await request.json();
   } catch {
     return NextResponse.json({ error: "Corps invalide" }, { status: 400 });
   }
+  const parsed = closurePostSchema.safeParse(json);
+  if (!parsed.success) return NextResponse.json({ error: "Données invalides" }, { status: 400 });
 
-  const startAt = json.startAt?.trim();
-  const endAt = json.endAt?.trim();
-  const reason = (json.reason ?? "").trim();
-  if (!startAt || !endAt) return NextResponse.json({ error: "startAt et endAt requis" }, { status: 400 });
+  const startAt = parsed.data.startAt.trim();
+  const endAt = parsed.data.endAt.trim();
+  const reason = (parsed.data.reason ?? "").trim();
   const startIso = new Date(startAt).toISOString();
   const endIso = new Date(endAt).toISOString();
   if (new Date(endIso).getTime() <= new Date(startIso).getTime()) {
@@ -42,7 +44,7 @@ export async function POST(request: Request) {
   try {
     const impacted = await listReservationsOverlappingClosure(db, startIso, endIso);
     let reassignResult: { reassigned: string[]; toAssign: string[] } | undefined;
-    if (json.reassign && impacted.length > 0) {
+    if (parsed.data.reassign && impacted.length > 0) {
       reassignResult = await reassignBeforeClosure(db, impacted);
     }
 
