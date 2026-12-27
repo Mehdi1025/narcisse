@@ -14,9 +14,29 @@ export const expenseCategorySchema = z.enum([
   "autres",
 ]);
 
+export const EXPENSE_CATEGORY_LABELS: Record<z.infer<typeof expenseCategorySchema>, string> = {
+  loyer: "Loyer",
+  energie: "Énergie",
+  assurances: "Assurances",
+  logiciels_abonnements: "Logiciels / abonnements",
+  produits_fournitures: "Produits & fournitures",
+  marketing: "Marketing",
+  honoraires: "Honoraires",
+  banque: "Banque",
+  impots_taxes: "Impôts & taxes",
+  commissions_prestataires: "Commissions prestataires",
+  autres: "Autres",
+};
+
 export const expensePaymentMethodSchema = z.enum(["carte", "virement", "prelevement", "especes", "autre"]);
 
 export const recurringFrequencySchema = z.enum(["mensuelle", "trimestrielle", "annuelle"]);
+
+export const RECURRING_FREQUENCY_LABELS: Record<z.infer<typeof recurringFrequencySchema>, string> = {
+  mensuelle: "Mensuelle",
+  trimestrielle: "Trimestrielle",
+  annuelle: "Annuelle",
+};
 
 export const monthQuerySchema = z.string().regex(/^\d{4}-\d{2}$/);
 
