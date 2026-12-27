@@ -166,6 +166,34 @@ export type FinanceEntryTableRow = {
   created_at: string;
 };
 
+export type RecurringChargeTableRow = {
+  id: string;
+  label: string;
+  category: string;
+  amount_cents: number;
+  frequency: string;
+  due_day: number;
+  start_date: string;
+  end_date: string | null;
+  active: boolean;
+  created_at: string;
+};
+
+export type ExpenseTableRow = {
+  id: string;
+  spent_on: string;
+  label: string;
+  category: string;
+  amount_cents: number;
+  supplier: string;
+  payment_method: string;
+  recurring_charge_id: string | null;
+  receipt_path: string | null;
+  note: string;
+  created_at: string;
+  prestataire_statement_id?: string | null;
+};
+
 export type FinanceEntryAllRow = {
   id: string;
   channel: string;
@@ -291,6 +319,27 @@ export type Database = {
         Row: FinanceEntryAllRow;
         Insert: Record<string, never>;
         Update: Record<string, never>;
+        Relationships: [];
+      };
+      recurring_charges: {
+        Row: RecurringChargeTableRow;
+        Insert: Omit<RecurringChargeTableRow, "id" | "created_at"> & { id?: string; created_at?: string };
+        Update: Partial<RecurringChargeTableRow>;
+        Relationships: [];
+      };
+      expenses: {
+        Row: ExpenseTableRow;
+        Insert: Omit<
+          ExpenseTableRow,
+          "id" | "created_at" | "receipt_path" | "prestataire_statement_id" | "recurring_charge_id"
+        > & {
+          id?: string;
+          created_at?: string;
+          receipt_path?: string | null;
+          recurring_charge_id?: string | null;
+          prestataire_statement_id?: string | null;
+        };
+        Update: Partial<ExpenseTableRow>;
         Relationships: [];
       };
       clients: {
@@ -615,6 +664,10 @@ export type Database = {
           p_payment_method?: string | null;
         };
         Returns: Record<string, unknown>;
+      };
+      pointer_recurring_charge: {
+        Args: { p_charge_id: string; p_month: string };
+        Returns: string;
       };
       anonymize_client: {
         Args: { p_client_id: string };
