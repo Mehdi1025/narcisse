@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { fmtDay } from "@/lib/app/rules";
 import { useToast } from "@/lib/app/store";
 import { Button, Card, Field } from "../ui";
+import ChargesTab from "./finance/ChargesTab";
+import CommissionsTab from "./finance/CommissionsTab";
+import ExpensesTab from "./finance/ExpensesTab";
 
 type Summary = {
   from: string;
@@ -13,8 +16,11 @@ type Summary = {
   missingPayments: { id: string; start_at: string; service_id: string }[];
 };
 
+type FinanceTab = "recettes" | "depenses" | "charges" | "commissions";
+
 export default function AdminFinances() {
   const toast = useToast();
+  const [tab, setTab] = useState<FinanceTab>("recettes");
   const [summary, setSummary] = useState<Summary | null>(null);
   const [adjEuro, setAdjEuro] = useState("");
   const [adjMethod, setAdjMethod] = useState<"carte" | "especes" | "autre">("especes");
@@ -35,6 +41,12 @@ export default function AdminFinances() {
     window.location.href = `/api/admin/finance/export?from=${encodeURIComponent(summary.from)}&to=${encodeURIComponent(summary.to)}`;
   };
 
+  const exportComptable = () => {
+    const d = new Date();
+    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    window.location.href = `/api/admin/finances/export-comptable?month=${month}`;
+  };
+
   const addAdjustment = async () => {
     const n = Number(adjEuro.replace(",", "."));
     if (!Number.isFinite(n) || n === 0) return toast("Montant invalide", "warn");
@@ -51,14 +63,43 @@ export default function AdminFinances() {
     await load();
   };
 
-  if (!summary) return <p className="text-encre/55">Chargement…</p>;
-
-  const delta = summary.current.total - summary.previous.total;
+  const delta = summary ? summary.current.total - summary.previous.total : 0;
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ["recettes", "Recettes"],
+            ["depenses", "Dépenses"],
+            ["charges", "Charges fixes"],
+            ["commissions", "Commissions"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={`rounded-full px-4 py-2 text-[13px] ${tab === id ? "bg-encre text-ivoire" : "bg-voile/80 text-encre/70"}`}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "depenses" && <ExpensesTab />}
+      {tab === "charges" && <ChargesTab />}
+      {tab === "commissions" && <CommissionsTab />}
+
+      {tab === "recettes" && !summary && <p className="text-encre/55">Chargement…</p>}
+
+      {tab === "recettes" && summary && (
+        <>
       <div className="flex flex-wrap gap-3">
         <Button onClick={exportCsv}>Export CSV (;)</Button>
+        <Button variant="soft" onClick={exportComptable}>
+          Export comptable du mois
+        </Button>
         <p className="text-[14px] text-encre/70 self-center">
           Période : {fmtDay(summary.from)} → {fmtDay(summary.to)}
         </p>
@@ -121,6 +162,8 @@ export default function AdminFinances() {
           <Button onClick={() => void addAdjustment()}>Enregistrer</Button>
         </div>
       </Card>
+        </>
+      )}
     </div>
   );
 }

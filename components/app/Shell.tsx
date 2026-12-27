@@ -8,8 +8,8 @@ import LogoutButton from "./LogoutButton";
 import { Avatar, Icon, cx } from "./ui";
 
 export type ViewId =
-  | "overview" | "agenda" | "reservations" | "clients" | "tasks" | "team" | "boutique" | "events" | "finances" | "settings"
-  | "today" | "week" | "off" | "notifications";
+  | "overview" | "agenda" | "reservations" | "clients" | "tasks" | "team" | "boutique" | "events" | "finances" | "pilotage" | "settings"
+  | "today" | "week" | "off" | "notifications" | "releves" | "documents";
 
 type NavItem = { id: ViewId; label: string; icon: string; soon?: boolean; mobile?: boolean };
 
@@ -25,6 +25,7 @@ export const NAV: Record<"admin" | "prestataire", NavItem[]> = {
     { id: "boutique", label: "Boutique", icon: "bag" },
     { id: "events", label: "Événements", icon: "spark" },
     { id: "finances", label: "Finances", icon: "euro" },
+    { id: "pilotage", label: "Pilotage", icon: "euro" },
     { id: "settings", label: "Paramètres", icon: "gear" },
   ],
   prestataire: [
@@ -32,6 +33,8 @@ export const NAV: Record<"admin" | "prestataire", NavItem[]> = {
     { id: "week", label: "Ma semaine", icon: "calendar", mobile: true },
     { id: "off", label: "Indisponibilités", icon: "off", mobile: true },
     { id: "notifications", label: "Notifications", icon: "bell", mobile: true },
+    { id: "releves", label: "Mes relevés", icon: "euro" },
+    { id: "documents", label: "Mes documents", icon: "list" },
   ],
 };
 

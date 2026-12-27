@@ -27,6 +27,7 @@ export type ProductTableRow = {
   stock_reserved?: number;
   stock_alert_threshold?: number;
   archived_at?: string | null;
+  cost_cents: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -136,6 +137,7 @@ export type SalonServiceTableRow = {
   bookable_online: boolean;
   description: string;
   sort_order: number;
+  consumables_cost_cents: number | null;
   updated_at: string;
 };
 
@@ -164,6 +166,34 @@ export type FinanceEntryTableRow = {
   note: string;
   recorded_at: string;
   created_at: string;
+};
+
+export type RecurringChargeTableRow = {
+  id: string;
+  label: string;
+  category: string;
+  amount_cents: number;
+  frequency: string;
+  due_day: number;
+  start_date: string;
+  end_date: string | null;
+  active: boolean;
+  created_at: string;
+};
+
+export type ExpenseTableRow = {
+  id: string;
+  spent_on: string;
+  label: string;
+  category: string;
+  amount_cents: number;
+  supplier: string;
+  payment_method: string;
+  recurring_charge_id: string | null;
+  receipt_path: string | null;
+  note: string;
+  created_at: string;
+  prestataire_statement_id?: string | null;
 };
 
 export type FinanceEntryAllRow = {
@@ -227,6 +257,31 @@ export type SalonWorkerTableRow = {
   hours_end: number;
   service_ids: string[];
   skills: string[];
+  commission_rate: number | null;
+};
+
+export type PrestataireStatementRow = {
+  id: string;
+  worker_id: string;
+  period_month: string;
+  status: "brouillon" | "valide" | "paye";
+  total_base_cents: number;
+  total_commission_cents: number;
+  validated_at: string | null;
+  paid_at: string | null;
+  payment_reference: string | null;
+  created_at: string;
+};
+
+export type PrestataireStatementLineRow = {
+  id: string;
+  statement_id: string;
+  reservation_id: string;
+  performed_at: string;
+  service_name: string;
+  base_cents: number;
+  rate: number;
+  commission_cents: number;
 };
 
 export type UnavailabilityStatus = "en_attente" | "validee" | "refusee";
@@ -255,7 +310,11 @@ export type Database = {
     Tables: {
       workers: {
         Row: SalonWorkerTableRow;
-        Insert: Omit<SalonWorkerTableRow, "id" | "deactivated_at"> & { id?: string; deactivated_at?: string | null };
+        Insert: Omit<SalonWorkerTableRow, "id" | "deactivated_at" | "commission_rate"> & {
+          id?: string;
+          deactivated_at?: string | null;
+          commission_rate?: number | null;
+        };
         Update: Partial<SalonWorkerTableRow>;
         Relationships: [];
       };
@@ -291,6 +350,126 @@ export type Database = {
         Row: FinanceEntryAllRow;
         Insert: Record<string, never>;
         Update: Record<string, never>;
+        Relationships: [];
+      };
+      recurring_charges: {
+        Row: RecurringChargeTableRow;
+        Insert: Omit<RecurringChargeTableRow, "id" | "created_at"> & { id?: string; created_at?: string };
+        Update: Partial<RecurringChargeTableRow>;
+        Relationships: [];
+      };
+      prestataire_statements: {
+        Row: PrestataireStatementRow;
+        Insert: Omit<PrestataireStatementRow, "id" | "created_at" | "validated_at" | "paid_at" | "payment_reference"> & {
+          id?: string;
+          created_at?: string;
+          validated_at?: string | null;
+          paid_at?: string | null;
+          payment_reference?: string | null;
+        };
+        Update: Partial<PrestataireStatementRow>;
+        Relationships: [];
+      };
+      prestataire_statement_lines: {
+        Row: PrestataireStatementLineRow;
+        Insert: Omit<PrestataireStatementLineRow, "id"> & { id?: string };
+        Update: Partial<PrestataireStatementLineRow>;
+        Relationships: [];
+      };
+      worker_service_rates: {
+        Row: { worker_id: string; service_id: string; rate: number };
+        Insert: { worker_id: string; service_id: string; rate: number };
+        Update: Partial<{ worker_id: string; service_id: string; rate: number }>;
+        Relationships: [];
+      };
+      prestataire_documents: {
+        Row: {
+          id: string;
+          worker_id: string;
+          doc_type: string;
+          label: string;
+          file_path: string | null;
+          expires_at: string | null;
+          uploaded_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          worker_id: string;
+          doc_type: string;
+          label?: string;
+          file_path?: string | null;
+          expires_at?: string | null;
+          uploaded_by: string;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          worker_id: string;
+          doc_type: string;
+          label: string;
+          file_path: string | null;
+          expires_at: string | null;
+          uploaded_by: string;
+          created_at: string;
+        }>;
+        Relationships: [];
+      };
+      obligations: {
+        Row: {
+          id: string;
+          label: string;
+          category: string;
+          due_date: string;
+          recurrence: string;
+          remind_days_before: number;
+          done_at: string | null;
+          note: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          label: string;
+          category: string;
+          due_date: string;
+          recurrence?: string;
+          remind_days_before?: number;
+          done_at?: string | null;
+          note?: string;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          label: string;
+          category: string;
+          due_date: string;
+          recurrence: string;
+          remind_days_before: number;
+          done_at: string | null;
+          note: string;
+          created_at: string;
+        }>;
+        Relationships: [];
+      };
+      cron_alert_sent: {
+        Row: { alert_key: string; sent_at: string };
+        Insert: { alert_key: string; sent_at?: string };
+        Update: Partial<Database["public"]["Tables"]["cron_alert_sent"]["Row"]>;
+        Relationships: [];
+      };
+      expenses: {
+        Row: ExpenseTableRow;
+        Insert: Omit<
+          ExpenseTableRow,
+          "id" | "created_at" | "receipt_path" | "prestataire_statement_id" | "recurring_charge_id"
+        > & {
+          id?: string;
+          created_at?: string;
+          receipt_path?: string | null;
+          recurring_charge_id?: string | null;
+          prestataire_statement_id?: string | null;
+        };
+        Update: Partial<ExpenseTableRow>;
         Relationships: [];
       };
       clients: {
@@ -615,6 +794,35 @@ export type Database = {
           p_payment_method?: string | null;
         };
         Returns: Record<string, unknown>;
+      };
+      pointer_recurring_charge: {
+        Args: { p_charge_id: string; p_month: string };
+        Returns: string;
+      };
+      build_prestataire_statement: {
+        Args: { p_worker_id: string; p_period_month: string };
+        Returns: string;
+      };
+      validate_prestataire_statement: {
+        Args: { p_statement_id: string };
+        Returns: undefined;
+      };
+      pay_prestataire_statement: {
+        Args: { p_statement_id: string; p_payment_reference: string };
+        Returns: undefined;
+      };
+      apply_reservation_ajustement: {
+        Args: {
+          p_reservation_id: string;
+          p_amount_cents: number;
+          p_payment_method: string;
+          p_note?: string;
+        };
+        Returns: string;
+      };
+      complete_obligation: {
+        Args: { p_obligation_id: string };
+        Returns: string | null;
       };
       anonymize_client: {
         Args: { p_client_id: string };
