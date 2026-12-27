@@ -25,6 +25,9 @@ export function mapSalonRpcError(error: { message?: string; code?: string }): { 
   for (const code of Object.keys(MESSAGES)) {
     if (msg === code || msg.includes(code)) return MESSAGES[code]!;
   }
+  if (msg.includes("23P01") || msg.includes("reservations_no_overlap")) {
+    return MESSAGES.CRENEAU_INDISPONIBLE!;
+  }
   if (msg.includes("Nom invalide") || msg.includes("Téléphone") || msg.includes("E-mail")) {
     return { status: 400, message: msg };
   }

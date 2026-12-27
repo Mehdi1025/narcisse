@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { dashboardForProfile, normalizeAppPath, resolveLoginEmail } from "@/lib/auth/login";
@@ -12,7 +13,14 @@ export default function LoginForm() {
   const next = params.get("next");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(params.get("error") === "profil" ? "Profil introuvable. Relancez les migrations." : null);
+  const erreur = params.get("erreur");
+  const [error, setError] = useState<string | null>(
+    params.get("error") === "profil"
+      ? "Profil introuvable. Relancez les migrations."
+      : erreur === "lien-expire"
+        ? "Ce lien a expiré ou n'est plus valide."
+        : null,
+  );
   const [pending, setPending] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
@@ -84,6 +92,11 @@ export default function LoginForm() {
       >
         {pending ? "Connexion…" : "Se connecter"}
       </button>
+      <p className="text-center text-[13px]">
+        <Link href="/compte/mot-de-passe/oubli" className="text-bordeaux underline-offset-2 hover:underline">
+          Mot de passe oublié
+        </Link>
+      </p>
     </form>
   );
 }

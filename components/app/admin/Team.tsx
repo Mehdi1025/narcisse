@@ -4,8 +4,8 @@ import { decideUnavailability } from "@/lib/app/unavailabilitiesApi";
 import { patchPrestataire } from "@/lib/app/workersApi";
 import { useStore, useToast } from "@/lib/app/store";
 import { fmtShort, fmtTime, impactedBy, occupancy, startOfDay } from "@/lib/app/rules";
-import { SKILLS } from "@/lib/app/seed";
-import { Avatar, Button, Card, Empty, Field, Meter, PoleDot, cx, workerTone } from "../ui";
+import AdminSalonProfil from "./AdminSalonProfil";
+import { Avatar, Button, Card, Empty, Field, Meter, Modal, PoleDot, cx, workerTone } from "../ui";
 
 type ApiPrestataire = {
   worker: { id: string; name: string; initials: string };
@@ -20,13 +20,18 @@ type ApiPrestataire = {
 };
 
 export default function Team() {
-  const { state, dispatch, refreshCatalog, refreshUnavailabilities, refreshReservations } = useStore();
+  const { state, refreshCatalog, refreshUnavailabilities, refreshReservations } = useStore();
   const toast = useToast();
   const [rows, setRows] = useState<ApiPrestataire[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteFirst, setInviteFirst] = useState("");
   const [inviteLast, setInviteLast] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [deactivate, setDeactivate] = useState<{
+    id: string;
+    name: string;
+    reservations: { id: string; start_at: string; client_name: string }[];
+  } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -73,7 +78,19 @@ export default function Team() {
     }
   };
 
-  const toggleFlag = async (id: string, field: "active" | "bookable_online", value: boolean) => {
+  const toggleFlag = async (id: string, field: "active" | "bookable_online", value: boolean, name: string) => {
+    if (field === "active" && !value) {
+      const res = await fetch(`/api/admin/prestataires/${encodeURIComponent(id)}/impact-desactivation`, {
+        credentials: "same-origin",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast(json.error ?? "Erreur", "warn");
+        return;
+      }
+      setDeactivate({ id, name, reservations: json.reservations ?? [] });
+      return;
+    }
     setBusy(id + field);
     try {
       await patchPrestataire(id, { [field]: value });
@@ -87,11 +104,34 @@ export default function Team() {
     }
   };
 
+  const confirmDeactivate = async () => {
+    if (!deactivate) return;
+    setBusy(deactivate.id + "active");
+    try {
+      const r = await patchPrestataire(deactivate.id, { active: false, confirm_deactivation: true });
+      await load();
+      await refreshCatalog();
+      await refreshReservations();
+      toast(
+        r.impactedReservations?.length
+          ? `Prestataire désactivée — ${r.impactedReservations.length} RDV à réaffecter`
+          : "Prestataire désactivée",
+        "warn",
+      );
+      setDeactivate(null);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Erreur", "warn");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const today = startOfDay(new Date());
   const offs = [...state.unavailabilities].sort((a, b) => (a.status === "en_attente" ? -1 : 1) - (b.status === "en_attente" ? -1 : 1) || a.start.localeCompare(b.start));
 
   return (
     <div className="space-y-6">
+      <AdminSalonProfil />
       <Card eyebrow="Lot P" title="Inviter un prestataire">
         <form onSubmit={(e) => void invite(e)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="E-mail">
@@ -134,11 +174,11 @@ export default function Team() {
 
               <div className="mt-4 flex flex-wrap gap-4 text-[13px]">
                 <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={raw.active} disabled={busy === w.id + "active"} onChange={() => void toggleFlag(w.id, "active", !raw.active)} />
+                  <input type="checkbox" checked={raw.active} disabled={busy === w.id + "active"} onChange={() => void toggleFlag(w.id, "active", !raw.active, w.name)} />
                   Actif
                 </label>
                 <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={raw.bookable_online} disabled={busy === w.id + "bookable_online"} onChange={() => void toggleFlag(w.id, "bookable_online", !raw.bookable_online)} />
+                  <input type="checkbox" checked={raw.bookable_online} disabled={busy === w.id + "bookable_online"} onChange={() => void toggleFlag(w.id, "bookable_online", !raw.bookable_online, w.name)} />
                   Réservable en ligne
                 </label>
               </div>
@@ -178,21 +218,49 @@ export default function Team() {
                     })}
                   </div>
 
-                  <p className="app-label mb-2 mt-5">Compétences — tâches internes (démo locale)</p>
-                  <div className="flex flex-wrap gap-2">
-                    {SKILLS.map((k) => {
-                      const on = demo.skills.includes(k);
-                      return (
-                        <button
-                          key={k}
-                          onClick={() => dispatch({ type: "toggleSkill", workerId: w.id, skill: k })}
-                          className={cx("h-8 rounded-full border px-3 text-[12.5px] transition-colors", on ? `border-transparent ${workerTone(w.id).soft} ${workerTone(w.id).text}` : "border-encre/15 text-encre/55 hover:border-encre/40")}
-                          aria-pressed={on}
-                        >
-                          {k}
-                        </button>
-                      );
-                    })}
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="soft"
+                      onClick={() =>
+                        void (async () => {
+                          try {
+                            const res = await fetch(`/api/admin/prestataires/${w.id}/renvoyer-invitation`, {
+                              method: "POST",
+                              credentials: "same-origin",
+                            });
+                            const json = await res.json();
+                            if (!res.ok) throw new Error(json.error);
+                            toast("Invitation renvoyée");
+                          } catch (e) {
+                            toast(e instanceof Error ? e.message : "Erreur", "warn");
+                          }
+                        })()
+                      }
+                    >
+                      Renvoyer l&apos;invitation
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        void (async () => {
+                          try {
+                            const res = await fetch(`/api/admin/prestataires/${w.id}/reinitialiser-acces`, {
+                              method: "POST",
+                              credentials: "same-origin",
+                            });
+                            const json = await res.json();
+                            if (!res.ok) throw new Error(json.error);
+                            toast("E-mail de réinitialisation envoyé");
+                          } catch (e) {
+                            toast(e instanceof Error ? e.message : "Erreur", "warn");
+                          }
+                        })()
+                      }
+                    >
+                      Réinitialiser l&apos;accès
+                    </Button>
                   </div>
                 </>
               )}
@@ -269,6 +337,33 @@ export default function Team() {
           </ul>
         )}
       </Card>
+
+      {deactivate && (
+        <Modal open title={`Désactiver ${deactivate.name}`} onClose={() => setDeactivate(null)}>
+          <p className="text-[14px] text-encre/70">
+            Les rendez-vous confirmés futurs seront remis en file « à affecter » et le compte sera bloqué.
+          </p>
+          {deactivate.reservations.length > 0 ? (
+            <ul className="mt-4 max-h-48 space-y-2 overflow-auto text-[13px]">
+              {deactivate.reservations.map((r) => (
+                <li key={r.id}>
+                  {new Date(r.start_at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} — {r.client_name}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 text-[13px] text-encre/50">Aucun rendez-vous confirmé futur.</p>
+          )}
+          <div className="mt-6 flex gap-2">
+            <Button variant="danger" disabled={busy === deactivate.id + "active"} onClick={() => void confirmDeactivate()}>
+              Confirmer la désactivation
+            </Button>
+            <Button variant="ghost" onClick={() => setDeactivate(null)}>
+              Annuler
+            </Button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

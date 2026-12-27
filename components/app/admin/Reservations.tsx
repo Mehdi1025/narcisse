@@ -40,7 +40,7 @@ export default function Reservations() {
             {f.id === "a_affecter" && queue.length > 0 && <span className="ml-1.5 text-rose">{queue.length}</span>}
           </button>
         ))}
-        <select value={who} onChange={(e) => setWho(e.target.value as typeof who)} className="app-input !h-9 !w-auto !rounded-full !py-0 text-[13px]" aria-label="Filtrer par travailleuse">
+        <select value={who} onChange={(e) => setWho(e.target.value as typeof who)} className="app-input !h-9 !w-auto !rounded-full !py-0 text-[13px]" aria-label="Filtrer par prestataire">
           <option value="tous">Toute l&apos;équipe</option>
           {state.workers.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
@@ -118,7 +118,7 @@ function QueueCard({ r, onOpen }: { r: Reservation; onOpen: () => void }) {
       </button>
       {r.note && <p className="mt-2 text-[12px] text-bordeaux">{r.note}</p>}
       <p className="mt-3 text-[12px] text-encre/55">
-        {elig.length === 0 ? "Personne n'est éligible sur ce créneau : à reprogrammer ou habilitation à ajouter." : elig.length === 1 ? `Suggestion : ${workerName(state, elig[0])}` : "Les deux travailleuses sont disponibles."}
+        {elig.length === 0 ? "Personne n'est éligible sur ce créneau : à reprogrammer ou habilitation à ajouter." : elig.length === 1 ? `Suggestion : ${workerName(state, elig[0])}` : `${elig.length} prestataires disponibles.`}
       </p>
       <div className="mt-3">
         <AssignButtons r={r} />

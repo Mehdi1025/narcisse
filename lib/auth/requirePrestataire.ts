@@ -14,5 +14,10 @@ export async function requirePrestataire() {
     return { error: NextResponse.json({ error: "Réservé aux prestataires" }, { status: 403 }) };
   }
 
+  const { data: isPrest, error: rpcErr } = await supabase.rpc("is_prestataire");
+  if (rpcErr || !isPrest) {
+    return { error: NextResponse.json({ error: "Compte prestataire inactif" }, { status: 403 }) };
+  }
+
   return { supabase, user, workerId: row.worker_id };
 }

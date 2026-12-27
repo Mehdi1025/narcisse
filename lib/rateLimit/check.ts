@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** IP client — fiable derrière Vercel uniquement (x-vercel-forwarded-for). */
@@ -12,24 +13,34 @@ export function clientIp(request: Request): string {
   return "unknown";
 }
 
+export function emailFingerprint(email: string): string {
+  return createHash("sha256").update(email.trim().toLowerCase()).digest("hex").slice(0, 32);
+}
+
 /** Retourne null si OK, sinon message d'erreur (trop de requêtes). */
 export async function enforceRateLimit(
   bucket: string,
   maxPerMinute: number,
   request: Request,
 ): Promise<string | null> {
-  const ip = clientIp(request);
-  const key = `${bucket}:${ip}`;
+  return enforceRateLimitWindow(`${bucket}:${clientIp(request)}`, maxPerMinute, 60);
+}
+
+export async function enforceRateLimitWindow(
+  bucket: string,
+  maxHits: number,
+  windowSeconds: number,
+): Promise<string | null> {
   const db = createAdminClient();
   const { data, error } = await db.rpc("check_rate_limit", {
-    p_bucket: key,
-    p_max_hits: maxPerMinute,
-    p_window_seconds: 60,
+    p_bucket: bucket,
+    p_max_hits: maxHits,
+    p_window_seconds: windowSeconds,
   });
   if (error) {
     console.error("[rate-limit]", error.message);
     return null;
   }
-  if (data === false) return "Trop de tentatives — réessayez dans une minute.";
+  if (data === false) return "Trop de tentatives — réessayez plus tard.";
   return null;
 }

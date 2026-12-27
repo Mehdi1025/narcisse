@@ -20,7 +20,7 @@ export default function Overview({ go }: { go: (v: ViewId) => void }) {
 
   const todays = state.reservations.filter((r) => sameDay(new Date(r.start), now) && !["annulee", "a_affecter"].includes(r.status));
   const queue = state.reservations.filter((r) => r.status === "a_affecter").sort((a, b) => a.start.localeCompare(b.start));
-  const toValidate = state.tasks.filter((t) => t.status === "demandee" || t.status === "terminee");
+  const toValidate: typeof state.tasks = [];
   const offs = state.unavailabilities.filter((u) => u.status === "en_attente");
   const weekOcc = state.workers.map((w) => ({ w, v: occupancy(state, w.id, today, 7) }));
   const avg = weekOcc.reduce((a, x) => a + x.v, 0) / Math.max(1, weekOcc.length);
@@ -114,11 +114,11 @@ export default function Overview({ go }: { go: (v: ViewId) => void }) {
           <div className="mb-3 flex items-start justify-between gap-2">
             <div>
               <h2 className="font-serif text-[22px] leading-tight">Rendez-vous de la semaine</h2>
-              <p className="text-[12px] text-encre/55">Par jour et par travailleuse</p>
+              <p className="text-[12px] text-encre/55">Par jour et par prestataire</p>
             </div>
           </div>
           <StackChart
-            title="Rendez-vous par jour et par travailleuse"
+            title="Rendez-vous par jour et par prestataire"
             series={state.workers.map((w) => ({ label: w.name, color: workerTone(w.id).hex }))}
             items={week.map((d) => ({
               label: d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", ""),
@@ -252,24 +252,6 @@ export default function Overview({ go }: { go: (v: ViewId) => void }) {
                     </li>
                   );
                 })}
-                {toValidate.map((t) => (
-                  <li key={t.id} className="flex items-center gap-3 rounded-2xl bg-voile/70 p-4">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13.5px] font-medium">{t.title}</p>
-                      <p className="text-[12px] text-encre/55">
-                        {t.status === "demandee" ? `Demandée par ${workerName(state, t.assignee)}` : `Terminée par ${workerName(state, t.assignee)} — à valider`}
-                      </p>
-                    </div>
-                    {t.status === "demandee" ? (
-                      <div className="flex gap-1.5">
-                        <Button size="sm" onClick={() => { dispatch({ type: "decideTask", id: t.id, approve: true }); toast("Demande acceptée"); }}>Accepter</Button>
-                        <Button size="sm" variant="ghost" onClick={() => { dispatch({ type: "decideTask", id: t.id, approve: false }); toast("Demande refusée", "warn"); }}>Refuser</Button>
-                      </div>
-                    ) : (
-                      <Button size="sm" onClick={() => { dispatch({ type: "setTaskStatus", id: t.id, status: "validee", by: "admin" }); toast("Tâche validée"); }}>Valider</Button>
-                    )}
-                  </li>
-                ))}
               </ul>
             </Card>
           )}

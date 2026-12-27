@@ -30,7 +30,6 @@ export default function Today({ me, go }: { me: WorkerId; go: (v: ViewId) => voi
   const next = mine.find((r) => r.status === "confirmee" && new Date(r.end) > now);
   const focus = current ?? next;
   const done = mine.filter((r) => r.status === "terminee").length;
-  const myTasks = state.tasks.filter((t) => t.assignee === me && ["attribuee", "en_cours"].includes(t.status));
   const hour = now.getHours();
   const hello = hour < 18 ? "Bonjour" : "Bonsoir";
 
@@ -115,32 +114,6 @@ export default function Today({ me, go }: { me: WorkerId; go: (v: ViewId) => voi
       </div>
 
       <div className="space-y-6">
-        <Card
-          eyebrow="En cours"
-          title="Mes tâches"
-          action={<Button size="sm" variant="ghost" onClick={() => go("tasks")}>Voir <Icon name="arrow" size={14} /></Button>}
-        >
-          {myTasks.length === 0 ? (
-            <Empty>Aucune tâche en cours. Consultez les tâches disponibles.</Empty>
-          ) : (
-            <ul className="space-y-2">
-              {myTasks.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 rounded-2xl bg-voile/70 p-3.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13.5px] font-medium">{t.title}</p>
-                    <StatusBadge kind="task" status={t.status} />
-                  </div>
-                  {t.status === "attribuee" ? (
-                    <Button size="sm" variant="soft" onClick={() => { dispatch({ type: "setTaskStatus", id: t.id, status: "en_cours", by: "prestataire" }); toast("Tâche démarrée"); }}>Démarrer</Button>
-                  ) : (
-                    <Button size="sm" onClick={() => { dispatch({ type: "setTaskStatus", id: t.id, status: "terminee", by: "prestataire" }); toast("Envoyée pour validation"); }}>Terminer</Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
         <Card eyebrow="Raccourcis" title="Besoin de quelque chose ?">
           <div className="grid gap-2">
             <button onClick={() => go("off")} className="flex items-center gap-3 rounded-2xl bg-voile/70 p-4 text-left text-[13.5px] hover:bg-voile">
@@ -158,8 +131,7 @@ export default function Today({ me, go }: { me: WorkerId; go: (v: ViewId) => voi
   );
 }
 
-function IncidentModal({ open, onClose, me }: { open: boolean; onClose: () => void; me: WorkerId }) {
-  const { dispatch } = useStore();
+function IncidentModal({ open, onClose, me: _me }: { open: boolean; onClose: () => void; me: WorkerId }) {
   const toast = useToast();
   const [kind, setKind] = useState("Matériel");
   const [text, setText] = useState("");
@@ -170,8 +142,7 @@ function IncidentModal({ open, onClose, me }: { open: boolean; onClose: () => vo
         onSubmit={(e) => {
           e.preventDefault();
           if (!text.trim()) return;
-          dispatch({ type: "incident", by: me, text: `[${kind}] ${text.trim()}` });
-          toast("Incident transmis à l'administratrice");
+          toast("Incident signalé — contactez l'administration par un autre canal si urgent.");
           setText("");
           onClose();
         }}

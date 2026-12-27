@@ -40,7 +40,7 @@ const DOCK = VIEWS.filter((v) =>
 );
 
 export default function GlassShell({ view, go, children }: { view: ViewId; go: (v: ViewId, p?: Profile) => void; children: ReactNode }) {
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
   const toast = useToast();
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [palette, setPalette] = useState(false);
@@ -175,19 +175,9 @@ export default function GlassShell({ view, go, children }: { view: ViewId; go: (
           <Dock active={view} badge={badge} select={navigate} />
         </div>
 
-        {/* ── Pied : mode démo */}
         <footer className="mt-9 flex flex-wrap items-center justify-between gap-2 max-md:mt-4">
-          <div className="nx-raised flex items-center gap-2 rounded-full px-3 py-1.5 text-[11.5px]">
-            Données de démonstration
-            <button
-              className="inline-flex items-center gap-1 text-bordeaux underline-offset-2 hover:underline"
-              onClick={() => {
-                dispatch({ type: "reset" });
-                toast("Démo réinitialisée");
-              }}
-            >
-              <RotateCcw size={12} /> Réinitialiser
-            </button>
+          <div className="nx-raised rounded-full px-3 py-1.5 text-[11.5px] text-encre/55">
+            Données salon synchronisées avec la base.
           </div>
           <div className="nx-raised flex items-center gap-1 rounded-full p-1 text-[11.5px]">
             <span className="px-2 text-encre/55">Espace</span>

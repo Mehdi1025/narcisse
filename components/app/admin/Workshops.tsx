@@ -21,6 +21,17 @@ export default function AdminWorkshops() {
   const [detail, setDetail] = useState<WorkshopRow | null>(null);
   const [regs, setRegs] = useState<WorkshopRegistrationRow[]>([]);
   const [note, setNote] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    starts_at: "",
+    ends_at: "",
+    capacity: 12,
+    location: "Narcisse",
+    proposed_by: "",
+    status: "pending" as "draft" | "pending" | "published",
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -103,12 +114,39 @@ export default function AdminWorkshops() {
 
   const pending = list.filter((w) => w.status === "pending" || w.status === "draft").length;
 
+  const createWorkshop = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/workshops", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...form,
+        proposed_by: form.proposed_by.trim() || null,
+        starts_at: new Date(form.starts_at).toISOString(),
+        ends_at: new Date(form.ends_at).toISOString(),
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      toast(json.error ?? "Création impossible");
+      return;
+    }
+    toast("Atelier créé");
+    setCreateOpen(false);
+    setForm({ title: "", description: "", starts_at: "", ends_at: "", capacity: 12, location: "Narcisse", proposed_by: "", status: "pending" });
+    await load();
+  };
+
   return (
     <div className="space-y-6">
       <Card eyebrow="Santé sociale" title="Événements et ateliers">
         <p className="text-[13.5px] text-encre/65">
-          Validez les propositions de l&apos;équipe avant publication sur <a href="/ateliers" className="text-bordeaux underline-offset-2 hover:underline">/ateliers</a>. Gérez les inscriptions et la présence le jour J.
+          Créez et publiez des ateliers sur <a href="/ateliers" className="text-bordeaux underline-offset-2 hover:underline">/ateliers</a>. Gérez les inscriptions et la présence le jour J.
         </p>
+        <Button className="mt-4" onClick={() => setCreateOpen(true)}>
+          Nouvel atelier
+        </Button>
         <div className="mt-4 flex flex-wrap gap-2">
           {(["pending", "published", "all"] as const).map((f) => (
             <button
@@ -156,6 +194,40 @@ export default function AdminWorkshops() {
         )}
       </Card>
 
+      {createOpen && (
+        <Modal open wide title="Nouvel atelier" onClose={() => setCreateOpen(false)}>
+          <form onSubmit={(e) => void createWorkshop(e)} className="space-y-3">
+            <label className="block text-[12px] app-label">Titre</label>
+            <input className="app-input" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+            <label className="block text-[12px] app-label">Description</label>
+            <textarea className="app-input min-h-24" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-[12px] app-label">Début</label>
+                <input type="datetime-local" className="app-input" required value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-[12px] app-label">Fin</label>
+                <input type="datetime-local" className="app-input" required value={form.ends_at} onChange={(e) => setForm({ ...form, ends_at: e.target.value })} />
+              </div>
+            </div>
+            <label className="block text-[12px] app-label">Capacité</label>
+            <input type="number" min={1} max={200} className="app-input" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} />
+            <label className="block text-[12px] app-label">Lieu</label>
+            <input className="app-input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+            <label className="block text-[12px] app-label">Intervenante (id worker, optionnel)</label>
+            <input className="app-input" placeholder="UUID ou id legacy" value={form.proposed_by} onChange={(e) => setForm({ ...form, proposed_by: e.target.value })} />
+            <label className="block text-[12px] app-label">Statut initial</label>
+            <select className="app-input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as typeof form.status })}>
+              <option value="pending">À valider</option>
+              <option value="draft">Brouillon</option>
+              <option value="published">Publié</option>
+            </select>
+            <Button type="submit">Créer</Button>
+          </form>
+        </Modal>
+      )}
+
       {detail && (
         <Modal open wide title={detail.title} onClose={() => setDetail(null)}>
           <p className="text-[14px] text-encre/70 whitespace-pre-wrap">{detail.description}</p>
@@ -166,7 +238,7 @@ export default function AdminWorkshops() {
           {(detail.status === "pending" || detail.status === "draft") && (
             <div className="mt-6 space-y-3">
               {detail.status === "draft" && (
-                <p className="text-[12.5px] text-bordeaux">Brouillon — Lina ne l&apos;a peut‑être pas encore « envoyé » ; vous pouvez quand même publier.</p>
+                <p className="text-[12.5px] text-bordeaux">Brouillon — vous pouvez publier directement.</p>
               )}
               <label className="block text-[12px] app-label">Note pour l&apos;équipe (optionnel)</label>
               <textarea className="app-input min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Motif du refus ou consignes…" />

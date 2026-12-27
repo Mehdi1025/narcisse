@@ -89,19 +89,6 @@ export default function Shell({
       </aside>
 
       <div className="flex min-h-dvh min-w-0 flex-col">
-        <div className="flex items-center justify-center gap-3 bg-rose/50 px-4 py-1.5 text-center text-[11.5px] text-bordeaux">
-          <span>Données de démonstration, enregistrées dans ce navigateur uniquement.</span>
-          <button
-            className="underline underline-offset-2 hover:no-underline"
-            onClick={() => {
-              dispatch({ type: "reset" });
-              toast("Démo réinitialisée");
-            }}
-          >
-            Réinitialiser
-          </button>
-        </div>
-
         <header className="sticky top-0 z-40 border-b border-encre/[0.07] bg-papier/85 backdrop-blur-md">
           <div className="flex items-center gap-3 px-4 py-3 sm:px-8 lg:py-4">
             <Symbol className="h-7 w-auto text-encre lg:hidden" />

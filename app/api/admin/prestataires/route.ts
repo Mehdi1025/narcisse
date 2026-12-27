@@ -1,19 +1,26 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
+import { sendPrestataireInvite } from "@/lib/prestataire/inviteAuth";
+import { isQuarterHour } from "@/lib/prestataire/validation";
 import { mapWorker, type DbWorker } from "@/lib/salon/mapDbToAppState";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const inviteSchema = z.object({
-  email: z.string().email(),
-  first_name: z.string().min(1).max(80),
-  last_name: z.string().max(80).optional().default(""),
-  work_days: z.array(z.number().int().min(1).max(6)).optional(),
-  hours_start: z.number().optional(),
-  hours_end: z.number().optional(),
-  service_ids: z.array(z.string().min(1)).optional(),
-  bookable_online: z.boolean().optional(),
-});
+const inviteSchema = z
+  .object({
+    email: z.string().email(),
+    first_name: z.string().min(1).max(80),
+    last_name: z.string().max(80).optional().default(""),
+    phone: z.string().max(40).optional(),
+    color: z.string().max(32).optional(),
+    work_days: z.array(z.number().int().min(1).max(6)).optional(),
+    hours_start: z.number().optional(),
+    hours_end: z.number().optional(),
+    service_ids: z.array(z.string().min(1)).optional(),
+    bookable_online: z.boolean().optional(),
+  })
+  .refine((o) => o.hours_start === undefined || isQuarterHour(o.hours_start), { message: "Heure de début par pas de 15 min" })
+  .refine((o) => o.hours_end === undefined || isQuarterHour(o.hours_end), { message: "Heure de fin par pas de 15 min" });
 
 export async function GET() {
   const auth = await requireAdmin();
@@ -58,7 +65,7 @@ export async function POST(request: Request) {
   const last = (body.last_name ?? "").trim();
   const displayName = [first, last].filter(Boolean).join(" ");
   const initials = (first[0] ?? "?").toUpperCase() + (last[0] ?? "").toUpperCase();
-  const username = email.split("@")[0] ?? email;
+  const username = email;
 
   const db = createAdminClient();
 
@@ -69,6 +76,9 @@ export async function POST(request: Request) {
       first_name: first,
       last_name: last,
       initials: initials || "P",
+      email,
+      phone: body.phone?.trim() || null,
+      color: body.color?.trim() || null,
       work_days: body.work_days ?? [1, 2, 3, 4, 5, 6],
       hours_start: body.hours_start ?? 9,
       hours_end: body.hours_end ?? 18,
@@ -84,23 +94,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: workerErr?.message ?? "Création prestataire impossible" }, { status: 400 });
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "";
-  const redirectTo = siteUrl
-    ? `${siteUrl}/auth/confirm?next=${encodeURIComponent("/compte/mot-de-passe")}`
-    : undefined;
+  const invited = await sendPrestataireInvite(db, { email, displayName });
 
-  const { data: invited, error: inviteErr } = await db.auth.admin.inviteUserByEmail(email, {
-    data: { username, display_name: displayName },
-    ...(redirectTo ? { redirectTo } : {}),
-  });
-
-  if (inviteErr || !invited.user) {
+  if (!invited.sent || !invited.userId) {
     await db.from("workers").delete().eq("id", worker.id);
-    return NextResponse.json({ error: inviteErr?.message ?? "Invitation impossible" }, { status: 400 });
+    return NextResponse.json({ error: invited.error ?? "Invitation impossible" }, { status: 400 });
   }
 
   const { error: profileErr } = await db.from("profiles").upsert({
-    id: invited.user.id,
+    id: invited.userId,
     role: "employee",
     worker_id: worker.id,
     username,
@@ -109,12 +111,12 @@ export async function POST(request: Request) {
 
   if (profileErr) {
     await db.from("workers").delete().eq("id", worker.id);
-    await db.auth.admin.deleteUser(invited.user.id);
+    await db.auth.admin.deleteUser(invited.userId);
     return NextResponse.json({ error: profileErr.message }, { status: 400 });
   }
 
   return NextResponse.json(
-    { worker: mapWorker(worker as DbWorker), profileId: invited.user.id, email },
+    { worker: mapWorker(worker as DbWorker), profileId: invited.userId, email },
     { status: 201 },
   );
 }

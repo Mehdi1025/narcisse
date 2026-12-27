@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { requirePrestataire } from "@/lib/auth/requirePrestataire";
 import { sendSalonConfirmationEmail } from "@/lib/email/sendSalonConfirmation";
+import { maskClientForPrestataire } from "@/lib/salon/maskClientForPrestataire";
 import { mapSalonRpcError } from "@/lib/salon/mapSalonRpcError";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SalonClientTableRow, SalonReservationTableRow } from "@/lib/supabase/database.types";
@@ -11,6 +12,7 @@ async function listReservations(opts: {
   from: string | null;
   to: string | null;
   workerId: string | null;
+  prestataireView: boolean;
 }) {
   const db = createAdminClient();
   let q = db.from("reservations").select("*").order("start_at", { ascending: true });
@@ -29,9 +31,14 @@ async function listReservations(opts: {
 
   return rows.map((r) => {
     const c = map.get(r.client_id);
+    if (!c) return { ...r, clients: null };
+    if (opts.prestataireView) {
+      const masked = maskClientForPrestataire(c.name, c.phone);
+      return { ...r, clients: masked };
+    }
     return {
       ...r,
-      clients: c ? { name: c.name, phone: c.phone, email: c.email } : null,
+      clients: { name: c.name, phone: c.phone, email: c.email },
     };
   });
 }
@@ -44,7 +51,7 @@ export async function GET(request: Request) {
   const admin = await requireAdmin();
   if (!("error" in admin)) {
     try {
-      const reservations = await listReservations({ from, to, workerId: null });
+      const reservations = await listReservations({ from, to, workerId: null, prestataireView: false });
       return NextResponse.json({ reservations });
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : "Erreur" }, { status: 500 });
@@ -55,7 +62,12 @@ export async function GET(request: Request) {
   if ("error" in emp) return emp.error;
 
   try {
-    const reservations = await listReservations({ from, to, workerId: emp.workerId });
+    const reservations = await listReservations({
+      from,
+      to,
+      workerId: emp.workerId,
+      prestataireView: true,
+    });
     return NextResponse.json({ reservations });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Erreur" }, { status: 500 });

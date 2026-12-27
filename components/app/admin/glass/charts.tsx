@@ -37,7 +37,7 @@ export function Legend({ items }: { items: { label: string; color: string }[] })
 
 type Stack = { label: string; parts: number[] };
 
-/** Barres empilées (une couleur par travailleuse), survol et clavier. */
+/** Barres empilées (une couleur par prestataire), survol et clavier. */
 export function StackChart({ items, series, title, unit = "rdv", height = 170 }: { items: Stack[]; series: { label: string; color: string }[]; title: string; unit?: string; height?: number }) {
   const [active, setActive] = useState<number | null>(null);
   const max = Math.max(1, ...items.map((i) => i.parts.reduce((a, b) => a + b, 0))) * 1.12;

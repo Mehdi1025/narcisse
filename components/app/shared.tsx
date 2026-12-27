@@ -24,7 +24,7 @@ export function useNow() {
 
 type Lane = { key: string; label: string; workerId: WorkerId | null };
 
-/** Planning en colonnes (une par travailleuse, plus la file « À affecter »). */
+/** Planning en colonnes (une par prestataire, plus la file « À affecter »). */
 export function DayLanes({ date, lanes, onSelect, hourPx = 62 }: { date: Date; lanes: Lane[]; onSelect: (r: Reservation) => void; hourPx?: number }) {
   const { state } = useStore();
   const now = useNow();

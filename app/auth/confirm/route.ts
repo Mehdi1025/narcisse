@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 const ALLOWED_NEXT = ["/compte/mot-de-passe"];
+const ALLOWED_TYPES = new Set<EmailOtpType>(["invite", "recovery"]);
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -11,14 +12,14 @@ export async function GET(request: NextRequest) {
   const nextParam = searchParams.get("next") ?? "/";
   const next = ALLOWED_NEXT.includes(nextParam) ? nextParam : "/login";
 
-  if (!token_hash || !type) {
-    return NextResponse.redirect(new URL("/login?error=lien", request.url));
+  if (!token_hash || !type || !ALLOWED_TYPES.has(type)) {
+    return NextResponse.redirect(new URL("/login?erreur=lien-expire", request.url));
   }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ type, token_hash });
   if (error) {
-    return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(error.message)}`, request.url));
+    return NextResponse.redirect(new URL("/login?erreur=lien-expire", request.url));
   }
 
   return NextResponse.redirect(new URL(next, request.url));

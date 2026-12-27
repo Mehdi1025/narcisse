@@ -93,7 +93,7 @@ export type ShopOrderLineTableRow = {
 
 export type WorkshopTableRow = {
   id: string;
-  proposed_by: string;
+  proposed_by: string | null;
   title: string;
   description: string;
   starts_at: string;
@@ -164,6 +164,10 @@ export type SalonWorkerTableRow = {
   last_name: string;
   active: boolean;
   bookable_online: boolean;
+  email: string | null;
+  phone: string | null;
+  color: string | null;
+  deactivated_at: string | null;
   initials: string;
   work_days: number[];
   hours_start: number;
@@ -197,7 +201,7 @@ export type Database = {
     Tables: {
       workers: {
         Row: SalonWorkerTableRow;
-        Insert: Omit<SalonWorkerTableRow, "id"> & { id?: string };
+        Insert: Omit<SalonWorkerTableRow, "id" | "deactivated_at"> & { id?: string; deactivated_at?: string | null };
         Update: Partial<SalonWorkerTableRow>;
         Relationships: [];
       };
@@ -372,6 +376,10 @@ export type Database = {
       get_my_profile: {
         Args: Record<string, never>;
         Returns: { role: AppRole; worker_id: string | null }[];
+      };
+      is_prestataire: {
+        Args: Record<string, never>;
+        Returns: boolean;
       };
       register_for_workshop: {
         Args: { p_workshop_id: string; p_full_name: string; p_email: string; p_phone?: string | null };

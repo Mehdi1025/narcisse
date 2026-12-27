@@ -9,10 +9,14 @@ export async function patchPrestataire(
     hours_end?: number;
     active?: boolean;
     bookable_online?: boolean;
+    confirm_deactivation?: boolean;
     first_name?: string;
     last_name?: string;
+    email?: string;
+    phone?: string | null;
+    color?: string | null;
   },
-): Promise<{ worker: Worker; futureAppointmentsCount?: number }> {
+): Promise<{ worker: Worker; futureAppointmentsCount?: number; impactedReservations?: unknown[] }> {
   const res = await fetch(`/api/admin/prestataires/${encodeURIComponent(id)}`, {
     method: "PATCH",
     credentials: "same-origin",
