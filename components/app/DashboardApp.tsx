@@ -14,6 +14,7 @@ import Soon from "./Soon";
 import AdminSettings from "./admin/Settings";
 import AdminClients from "./admin/Clients";
 import AdminFinances from "./admin/Finances";
+import Pilotage from "./admin/Pilotage";
 import Notifications from "./Notifications";
 
 function readHash(): { view: ViewId } {
@@ -72,6 +73,7 @@ export default function DashboardApp() {
             {view === "events" && <AdminWorkshops />}
             {view === "settings" && <AdminSettings />}
             {view === "finances" && <AdminFinances />}
+            {view === "pilotage" && <Pilotage />}
             {view === "notifications" && <Notifications profile="admin" />}
           </div>
         </GlassShell>

@@ -380,6 +380,81 @@ export type Database = {
         Update: Partial<{ worker_id: string; service_id: string; rate: number }>;
         Relationships: [];
       };
+      prestataire_documents: {
+        Row: {
+          id: string;
+          worker_id: string;
+          doc_type: string;
+          label: string;
+          file_path: string | null;
+          expires_at: string | null;
+          uploaded_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          worker_id: string;
+          doc_type: string;
+          label?: string;
+          file_path?: string | null;
+          expires_at?: string | null;
+          uploaded_by: string;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          worker_id: string;
+          doc_type: string;
+          label: string;
+          file_path: string | null;
+          expires_at: string | null;
+          uploaded_by: string;
+          created_at: string;
+        }>;
+        Relationships: [];
+      };
+      obligations: {
+        Row: {
+          id: string;
+          label: string;
+          category: string;
+          due_date: string;
+          recurrence: string;
+          remind_days_before: number;
+          done_at: string | null;
+          note: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          label: string;
+          category: string;
+          due_date: string;
+          recurrence?: string;
+          remind_days_before?: number;
+          done_at?: string | null;
+          note?: string;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          label: string;
+          category: string;
+          due_date: string;
+          recurrence: string;
+          remind_days_before: number;
+          done_at: string | null;
+          note: string;
+          created_at: string;
+        }>;
+        Relationships: [];
+      };
+      cron_alert_sent: {
+        Row: { alert_key: string; sent_at: string };
+        Insert: { alert_key: string; sent_at?: string };
+        Update: Partial<Database["public"]["Tables"]["cron_alert_sent"]["Row"]>;
+        Relationships: [];
+      };
       expenses: {
         Row: ExpenseTableRow;
         Insert: Omit<
@@ -733,6 +808,19 @@ export type Database = {
       pay_prestataire_statement: {
         Args: { p_statement_id: string; p_payment_reference: string };
         Returns: undefined;
+      };
+      apply_reservation_ajustement: {
+        Args: {
+          p_reservation_id: string;
+          p_amount_cents: number;
+          p_payment_method: string;
+          p_note?: string;
+        };
+        Returns: string;
+      };
+      complete_obligation: {
+        Args: { p_obligation_id: string };
+        Returns: string | null;
       };
       anonymize_client: {
         Args: { p_client_id: string };

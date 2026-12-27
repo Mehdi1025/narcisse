@@ -34,6 +34,7 @@ const VIEWS: Item[] = [
   { id: "boutique", label: "Boutique", short: "Boutique", icon: ShoppingBag, description: "Catalogue e-commerce : produits, vitrine et collection.", hint: "Ajouter ou publier un produit…" },
   { id: "events", label: "Événements", short: "Évén.", icon: Sparkles, description: "Valider les ateliers proposés par l'équipe et suivre les inscriptions.", hint: "Quels ateliers sont à valider ?" },
   { id: "finances", label: "Finances", short: "Finances", icon: Euro, description: "Encaissements salon et export comptable.", hint: "Exporter les encaissements du mois…" },
+  { id: "pilotage", label: "Pilotage", short: "Pilotage", icon: Euro, description: "Point mort, trésorerie et échéances.", hint: "Quel est le point mort du mois ?" },
   { id: "settings", label: "Paramètres", short: "Réglages", icon: Settings, description: "Horaires, prestations et réservation en ligne.", hint: "Modifier les horaires ou une prestation…" },
 ];
 const DOCK = VIEWS.filter((v) =>
