@@ -35,6 +35,8 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 
 27. **Lot Q (branche `lot-q`, pas sur `main` / pas en prod tant que non validé)** — enchaîner **`046_settings_services.sql`** → **`049_salon_finance_entries.sql`** (+ `sql_tests` associés). Vérification locale : `npm run db:apply-migrations-local` (Embedded PG, 001→049). Ne pas appliquer en prod sans revue : paramètres salon, CRM clientes, jeton `/reserver/gerer/[token]`, `finance_entries`.
 
+28. **Lot R (branche `lot-r`)** � `050_expenses_charges.sql` ? `053_treasury_obligations.sql` (+ `sql_tests`). V�rif locale : `npm run db:apply-migrations-local`. Cron Vercel : `/api/cron/daily` (alias `workshop-reminders`).
+
 ### Purge données de démo (prod, catalogue réel conservé)
 
 Quand : **après** 043/044 et déploiement lot P, **avant** la bascule prestataires (`retire-legacy-workers.mjs`) ou la recette sur une base encore remplie de RDV / commandes / ateliers fictifs.

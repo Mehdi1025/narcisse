@@ -41,6 +41,12 @@ export default function AdminFinances() {
     window.location.href = `/api/admin/finance/export?from=${encodeURIComponent(summary.from)}&to=${encodeURIComponent(summary.to)}`;
   };
 
+  const exportComptable = () => {
+    const d = new Date();
+    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    window.location.href = `/api/admin/finances/export-comptable?month=${month}`;
+  };
+
   const addAdjustment = async () => {
     const n = Number(adjEuro.replace(",", "."));
     if (!Number.isFinite(n) || n === 0) return toast("Montant invalide", "warn");
@@ -91,6 +97,9 @@ export default function AdminFinances() {
         <>
       <div className="flex flex-wrap gap-3">
         <Button onClick={exportCsv}>Export CSV (;)</Button>
+        <Button variant="soft" onClick={exportComptable}>
+          Export comptable du mois
+        </Button>
         <p className="text-[14px] text-encre/70 self-center">
           Période : {fmtDay(summary.from)} → {fmtDay(summary.to)}
         </p>
