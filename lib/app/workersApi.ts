@@ -15,6 +15,8 @@ export async function patchPrestataire(
     email?: string;
     phone?: string | null;
     color?: string | null;
+    commission_rate?: number | null;
+    service_rates?: { service_id: string; rate: number }[];
   },
 ): Promise<{ worker: Worker; futureAppointmentsCount?: number; impactedReservations?: unknown[] }> {
   const res = await fetch(`/api/admin/prestataires/${encodeURIComponent(id)}`, {

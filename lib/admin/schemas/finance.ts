@@ -11,6 +11,12 @@ export const financeAdjustmentSchema = z.object({
   recorded_at: z.string().datetime().optional(),
 });
 
+export const reservationAjustementSchema = z.object({
+  amount_cents: z.number().int().negative(),
+  note: z.string().min(1).max(2000),
+  payment_method: paymentMethodSchema.optional(),
+});
+
 export const transitionPaymentSchema = z.object({
   amount_cents: z.number().int().positive(),
   payment_method: paymentMethodSchema,

@@ -255,6 +255,31 @@ export type SalonWorkerTableRow = {
   hours_end: number;
   service_ids: string[];
   skills: string[];
+  commission_rate: number | null;
+};
+
+export type PrestataireStatementRow = {
+  id: string;
+  worker_id: string;
+  period_month: string;
+  status: "brouillon" | "valide" | "paye";
+  total_base_cents: number;
+  total_commission_cents: number;
+  validated_at: string | null;
+  paid_at: string | null;
+  payment_reference: string | null;
+  created_at: string;
+};
+
+export type PrestataireStatementLineRow = {
+  id: string;
+  statement_id: string;
+  reservation_id: string;
+  performed_at: string;
+  service_name: string;
+  base_cents: number;
+  rate: number;
+  commission_cents: number;
 };
 
 export type UnavailabilityStatus = "en_attente" | "validee" | "refusee";
@@ -283,7 +308,11 @@ export type Database = {
     Tables: {
       workers: {
         Row: SalonWorkerTableRow;
-        Insert: Omit<SalonWorkerTableRow, "id" | "deactivated_at"> & { id?: string; deactivated_at?: string | null };
+        Insert: Omit<SalonWorkerTableRow, "id" | "deactivated_at" | "commission_rate"> & {
+          id?: string;
+          deactivated_at?: string | null;
+          commission_rate?: number | null;
+        };
         Update: Partial<SalonWorkerTableRow>;
         Relationships: [];
       };
@@ -325,6 +354,30 @@ export type Database = {
         Row: RecurringChargeTableRow;
         Insert: Omit<RecurringChargeTableRow, "id" | "created_at"> & { id?: string; created_at?: string };
         Update: Partial<RecurringChargeTableRow>;
+        Relationships: [];
+      };
+      prestataire_statements: {
+        Row: PrestataireStatementRow;
+        Insert: Omit<PrestataireStatementRow, "id" | "created_at" | "validated_at" | "paid_at" | "payment_reference"> & {
+          id?: string;
+          created_at?: string;
+          validated_at?: string | null;
+          paid_at?: string | null;
+          payment_reference?: string | null;
+        };
+        Update: Partial<PrestataireStatementRow>;
+        Relationships: [];
+      };
+      prestataire_statement_lines: {
+        Row: PrestataireStatementLineRow;
+        Insert: Omit<PrestataireStatementLineRow, "id"> & { id?: string };
+        Update: Partial<PrestataireStatementLineRow>;
+        Relationships: [];
+      };
+      worker_service_rates: {
+        Row: { worker_id: string; service_id: string; rate: number };
+        Insert: { worker_id: string; service_id: string; rate: number };
+        Update: Partial<{ worker_id: string; service_id: string; rate: number }>;
         Relationships: [];
       };
       expenses: {
@@ -668,6 +721,18 @@ export type Database = {
       pointer_recurring_charge: {
         Args: { p_charge_id: string; p_month: string };
         Returns: string;
+      };
+      build_prestataire_statement: {
+        Args: { p_worker_id: string; p_period_month: string };
+        Returns: string;
+      };
+      validate_prestataire_statement: {
+        Args: { p_statement_id: string };
+        Returns: undefined;
+      };
+      pay_prestataire_statement: {
+        Args: { p_statement_id: string; p_payment_reference: string };
+        Returns: undefined;
       };
       anonymize_client: {
         Args: { p_client_id: string };

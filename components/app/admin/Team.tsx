@@ -15,6 +15,7 @@ type ApiPrestataire = {
     bookable_online: boolean;
     first_name: string;
     last_name: string;
+    commission_rate: number | null;
   };
   profile: { username: string } | null;
 };
@@ -172,7 +173,35 @@ export default function Team() {
                 )}
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-4 text-[13px]">
+              <div className="mt-4 flex flex-wrap items-end gap-4 text-[13px]">
+                <Field label="Part reversée (%)">
+                  <input
+                    className="app-input w-28"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.01}
+                    defaultValue={raw.commission_rate ?? ""}
+                    key={`${w.id}-${raw.commission_rate ?? "x"}`}
+                    onBlur={(e) => {
+                      const v = e.target.value.trim();
+                      const rate = v === "" ? null : Number(v);
+                      if (rate !== null && (!Number.isFinite(rate) || rate < 0 || rate > 100)) {
+                        toast("Taux invalide (0–100)", "warn");
+                        return;
+                      }
+                      void (async () => {
+                        try {
+                          await patchPrestataire(w.id, { commission_rate: rate });
+                          await load();
+                          toast("Taux enregistré");
+                        } catch (err) {
+                          toast(err instanceof Error ? err.message : "Erreur", "warn");
+                        }
+                      })();
+                    }}
+                  />
+                </Field>
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={raw.active} disabled={busy === w.id + "active"} onChange={() => void toggleFlag(w.id, "active", !raw.active, w.name)} />
                   Actif

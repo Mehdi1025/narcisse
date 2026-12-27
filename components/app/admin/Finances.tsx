@@ -5,6 +5,7 @@ import { fmtDay } from "@/lib/app/rules";
 import { useToast } from "@/lib/app/store";
 import { Button, Card, Field } from "../ui";
 import ChargesTab from "./finance/ChargesTab";
+import CommissionsTab from "./finance/CommissionsTab";
 import ExpensesTab from "./finance/ExpensesTab";
 
 type Summary = {
@@ -15,7 +16,7 @@ type Summary = {
   missingPayments: { id: string; start_at: string; service_id: string }[];
 };
 
-type FinanceTab = "recettes" | "depenses" | "charges";
+type FinanceTab = "recettes" | "depenses" | "charges" | "commissions";
 
 export default function AdminFinances() {
   const toast = useToast();
@@ -66,6 +67,7 @@ export default function AdminFinances() {
             ["recettes", "Recettes"],
             ["depenses", "Dépenses"],
             ["charges", "Charges fixes"],
+            ["commissions", "Commissions"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -81,6 +83,7 @@ export default function AdminFinances() {
 
       {tab === "depenses" && <ExpensesTab />}
       {tab === "charges" && <ChargesTab />}
+      {tab === "commissions" && <CommissionsTab />}
 
       {tab === "recettes" && !summary && <p className="text-encre/55">Chargement…</p>}
 

@@ -22,6 +22,10 @@ const patchSchema = z
     hours_start: z.number().optional(),
     hours_end: z.number().optional(),
     confirm_deactivation: z.boolean().optional(),
+    commission_rate: z.number().min(0).max(100).nullable().optional(),
+    service_rates: z
+      .array(z.object({ service_id: z.string().min(1), rate: z.number().min(0).max(100) }))
+      .optional(),
   })
   .refine((o) => Object.keys(o).length > 0, { message: "Aucune modification" })
   .refine((o) => !(o.work_days && o.work_days.includes(0)), { message: "Le salon est fermé le dimanche (0)." })
@@ -89,7 +93,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     }
   }
 
-  const { active: _a, confirm_deactivation: _c, ...rest } = body;
+  const { active: _a, confirm_deactivation: _c, service_rates, ...rest } = body;
   const first = rest.first_name?.trim() ?? worker.first_name;
   const last = rest.last_name !== undefined ? rest.last_name.trim() : worker.last_name;
   const name = [first, last].filter(Boolean).join(" ") || worker.name;
@@ -104,6 +108,16 @@ export async function PATCH(request: Request, ctx: Ctx) {
 
   const { data: updated, error } = await db.from("workers").update(patch).eq("id", id).select("*").single();
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  if (service_rates !== undefined) {
+    await db.from("worker_service_rates").delete().eq("worker_id", id);
+    if (service_rates.length > 0) {
+      const { error: rateErr } = await db.from("worker_service_rates").insert(
+        service_rates.map((r) => ({ worker_id: id, service_id: r.service_id, rate: r.rate })),
+      );
+      if (rateErr) return NextResponse.json({ error: "Taux par prestation invalides" }, { status: 400 });
+    }
+  }
 
   return NextResponse.json({
     worker: mapWorker(updated as DbWorker),
