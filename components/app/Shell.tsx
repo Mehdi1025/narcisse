@@ -3,92 +3,82 @@ import { useState, type ReactNode } from "react";
 import { Logotype, Symbol } from "@/components/brand/Symbol";
 import { useStore, useToast } from "@/lib/app/store";
 import { fmtDay } from "@/lib/app/rules";
-import type { Profile } from "@/lib/app/types";
+import type { WorkerId } from "@/lib/app/types";
 import LogoutButton from "./LogoutButton";
 import { Avatar, Icon, cx } from "./ui";
 
 export type ViewId =
   | "overview" | "agenda" | "reservations" | "tasks" | "team" | "boutique" | "events" | "finances" | "settings"
-  | "today" | "week" | "off" | "shop" | "notifications";
+  | "today" | "week" | "off" | "notifications";
 
 type NavItem = { id: ViewId; label: string; icon: string; soon?: boolean; mobile?: boolean };
 
-export const NAV: Record<"admin" | "worker", NavItem[]> = {
+export const NAV: Record<"admin" | "prestataire", NavItem[]> = {
   admin: [
     { id: "overview", label: "Vue d'ensemble", icon: "home", mobile: true },
     { id: "agenda", label: "Agenda", icon: "calendar", mobile: true },
     { id: "reservations", label: "Réservations", icon: "list", mobile: true },
     { id: "tasks", label: "Tâches", icon: "tasks", mobile: true },
-    { id: "team", label: "Équipe", icon: "team", mobile: true },
+    { id: "team", label: "Prestataires", icon: "team", mobile: true },
     { id: "notifications", label: "Notifications", icon: "bell" },
     { id: "boutique", label: "Boutique", icon: "bag" },
     { id: "events", label: "Événements", icon: "spark" },
     { id: "finances", label: "Finances", icon: "euro", soon: true },
     { id: "settings", label: "Paramètres", icon: "gear", soon: true },
   ],
-  worker: [
+  prestataire: [
     { id: "today", label: "Aujourd'hui", icon: "home", mobile: true },
     { id: "week", label: "Ma semaine", icon: "calendar", mobile: true },
-    { id: "tasks", label: "Tâches", icon: "tasks", mobile: true },
     { id: "off", label: "Indisponibilités", icon: "off", mobile: true },
-    { id: "events", label: "Ateliers", icon: "spark", mobile: true },
-    { id: "shop", label: "Boutique", icon: "bag", mobile: true },
     { id: "notifications", label: "Notifications", icon: "bell", mobile: true },
   ],
 };
 
-const PROFILE_LABEL: Record<Profile, { name: string; role: string; initials: string }> = {
-  admin: { name: "Administratrice", role: "Pilotage du lieu", initials: "A" },
-  lina: { name: "Lina", role: "Travailleuse", initials: "L" },
-  t2: { name: "Travailleuse 2", role: "Travailleuse", initials: "T2" },
-};
+const ADMIN_LABEL = { name: "Administratrice", role: "Pilotage du lieu", initials: "A" };
 
-export default function Shell({ profile, view, go, children }: { profile: Profile; view: ViewId; go: (v: ViewId, p?: Profile) => void; children: ReactNode }) {
+export default function Shell({
+  profile,
+  workerId,
+  session,
+  view,
+  go,
+  children,
+}: {
+  profile: "prestataire";
+  workerId: WorkerId;
+  session: { name: string; initials: string };
+  view: ViewId;
+  go: (v: ViewId) => void;
+  children: ReactNode;
+}) {
   const { state, dispatch } = useStore();
   const toast = useToast();
   const [menu, setMenu] = useState(false);
-  const nav = NAV[profile === "admin" ? "admin" : "worker"];
-  const unread = state.notifications.filter((n) => n.to === profile && !n.read).length;
-  const me = PROFILE_LABEL[profile];
+  const nav = NAV.prestataire;
+  const unread = state.notifications.filter((n) => (n.to === "prestataire" || n.to === workerId) && !n.read).length;
+  const me = { name: session.name, role: "Prestataire", initials: session.initials };
   const current = nav.find((n) => n.id === view);
-  const pending = state.reservations.filter((r) => r.status === "a_affecter").length;
-  const toValidate = state.tasks.filter((t) => t.status === "demandee" || t.status === "terminee").length;
 
-  const badge = (id: ViewId) => {
-    if (profile !== "admin") return id === "notifications" ? unread : 0;
-    if (id === "reservations") return pending;
-    if (id === "tasks") return toValidate;
-    if (id === "notifications") return unread;
-    return 0;
-  };
+  const badge = (id: ViewId) => (id === "notifications" ? unread : 0);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
-      {/* ── Barre latérale (ordinateur) */}
       <aside className="sticky top-0 hidden h-dvh flex-col bg-encre text-ivoire lg:flex">
         <div className="flex items-center gap-3 px-6 pb-6 pt-7">
           <Symbol className="h-9 w-auto text-ivoire" />
           <div>
             <Logotype className="h-[15px] w-auto text-ivoire" title="Narcisse" />
-            <p className="mt-1 text-[10.5px] tracking-[0.2em] text-ivoire/45 uppercase">{profile === "admin" ? "Administration" : "Espace équipe"}</p>
+            <p className="mt-1 text-[10.5px] tracking-[0.2em] text-ivoire/45 uppercase">Espace prestataire</p>
           </div>
         </div>
         <nav className="app-scroll flex-1 overflow-auto px-3" aria-label="Navigation principale">
-          {nav.filter((n) => !n.soon).map((n) => (
+          {nav.map((n) => (
             <NavButton key={n.id} item={n} active={view === n.id} count={badge(n.id)} onClick={() => go(n.id)} />
           ))}
-          {nav.some((n) => n.soon) && (
-            <>
-              <p className="mt-6 mb-2 px-3 text-[10.5px] tracking-[0.2em] text-ivoire/35 uppercase">Prochains modules</p>
-              {nav.filter((n) => n.soon).map((n) => (
-                <NavButton key={n.id} item={n} active={view === n.id} onClick={() => go(n.id)} />
-              ))}
-            </>
-          )}
         </nav>
         <div className="border-t border-ivoire/10 p-4">
           <div className="flex items-center gap-3 rounded-2xl px-2 py-2">
-            <Avatar id={profile} label={me.initials} size={36} />
+            <Avatar id={workerId} label={me.initials} size={36} />
             <div className="min-w-0">
               <p className="truncate text-[14px] font-medium">{me.name}</p>
               <p className="text-[12px] text-ivoire/50">{me.role}</p>
@@ -98,7 +88,6 @@ export default function Shell({ profile, view, go, children }: { profile: Profil
         </div>
       </aside>
 
-      {/* ── Contenu */}
       <div className="flex min-h-dvh min-w-0 flex-col">
         <div className="flex items-center justify-center gap-3 bg-rose/50 px-4 py-1.5 text-center text-[11.5px] text-bordeaux">
           <span>Données de démonstration, enregistrées dans ce navigateur uniquement.</span>
@@ -125,8 +114,8 @@ export default function Shell({ profile, view, go, children }: { profile: Profil
               <Icon name="bell" />
               {unread > 0 && <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-bordeaux px-1 text-[10px] font-medium text-papier">{unread}</span>}
             </button>
-            <button onClick={() => setMenu(true)} className="flex items-center gap-2 rounded-full py-1 pl-1 pr-3 hover:bg-encre/5 lg:hidden" aria-label="Changer de profil">
-              <Avatar id={profile} label={me.initials} size={32} />
+            <button onClick={() => setMenu(true)} className="flex items-center gap-2 rounded-full py-1 pl-1 pr-3 hover:bg-encre/5 lg:hidden" aria-label="Menu session">
+              <Avatar id={workerId} label={me.initials} size={32} />
               <Icon name="swap" size={15} />
             </button>
           </div>
@@ -137,7 +126,6 @@ export default function Shell({ profile, view, go, children }: { profile: Profil
         </main>
       </div>
 
-      {/* ── Barre d'onglets (mobile) */}
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-encre/10 bg-papier/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" aria-label="Navigation">
         <ul className="mx-auto flex max-w-xl">
           {nav.filter((n) => n.mobile).map((n) => {
@@ -187,4 +175,3 @@ function NavButton({ item, active, count = 0, onClick }: { item: NavItem; active
     </button>
   );
 }
-

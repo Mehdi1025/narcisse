@@ -4,7 +4,7 @@ import { useStore, useToast } from "@/lib/app/store";
 import { addMin, canAssign, clientOf, eligibleWorkers, fmtShort, fmtTime, serviceOf, workerName } from "@/lib/app/rules";
 import type { Reservation, ReservationStatus, WorkerId } from "@/lib/app/types";
 import { AssignButtons, AssignReasons, ReservationDrawer } from "../shared";
-import { Button, Card, Chip, Empty, Field, Icon, Modal, PoleDot, StatusBadge, WORKER_TONE, cx } from "../ui";
+import { Button, Card, Chip, Empty, Field, Icon, Modal, PoleDot, StatusBadge, workerTone, cx } from "../ui";
 
 const FILTERS: { id: "tous" | ReservationStatus; label: string }[] = [
   { id: "tous", label: "Toutes" },
@@ -82,7 +82,7 @@ export default function Reservations() {
                       <td className="px-5 py-3"><span className="inline-flex items-center gap-2">{sv && <PoleDot pole={sv.pole} />}{sv?.name}</span></td>
                       <td className="px-5 py-3 text-encre/60">{workerName(state, r.preference)}</td>
                       <td className="px-5 py-3">
-                        {r.workerId ? <span className="inline-flex items-center gap-2"><span className={cx("h-2 w-2 rounded-full", WORKER_TONE[r.workerId].bg)} />{workerName(state, r.workerId)}</span> : <span className="text-encre/40">—</span>}
+                        {r.workerId ? <span className="inline-flex items-center gap-2"><span className={cx("h-2 w-2 rounded-full", workerTone(r.workerId).bg)} />{workerName(state, r.workerId)}</span> : <span className="text-encre/40">—</span>}
                       </td>
                       <td className="px-5 py-3 text-encre/60">{r.source === "comptoir" ? "Comptoir" : "En ligne"}</td>
                       <td className="px-5 py-3"><StatusBadge kind="res" status={r.status} /></td>

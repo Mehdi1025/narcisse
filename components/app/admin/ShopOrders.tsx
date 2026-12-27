@@ -53,6 +53,9 @@ export default function ShopOrders() {
   const [refundReason, setRefundReason] = useState("");
   const [refundBusy, setRefundBusy] = useState(false);
   const [pendingCancelConfirm, setPendingCancelConfirm] = useState<Order | null>(null);
+  const [pickupNumber, setPickupNumber] = useState("");
+  const [pickupName, setPickupName] = useState("");
+  const [pickupBusy, setPickupBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -178,8 +181,49 @@ export default function ShopOrders() {
     }
   };
 
+  const submitPickup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pickupNumber.trim() || !pickupName.trim()) return;
+    setPickupBusy(true);
+    try {
+      const res = await fetch("/api/admin/orders/pickup", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderNumber: pickupNumber.trim(), confirmName: pickupName.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Retrait impossible");
+      toast("Retrait confirmé");
+      setPickupNumber("");
+      setPickupName("");
+      await load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Erreur", "warn");
+    } finally {
+      setPickupBusy(false);
+    }
+  };
+
   return (
   <>
+      <Card title="Valider un retrait" eyebrow="Comptoir">
+        <p className="mb-4 text-[13px] text-encre/60">Numéro de commande et nom indiqué au paiement.</p>
+        <form onSubmit={submitPickup} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <label className="flex min-w-[10rem] flex-1 flex-col gap-1 text-[12px] text-encre/55">
+            N° commande
+            <input value={pickupNumber} onChange={(e) => setPickupNumber(e.target.value)} className="app-input" autoComplete="off" />
+          </label>
+          <label className="flex min-w-[10rem] flex-1 flex-col gap-1 text-[12px] text-encre/55">
+            Nom de la cliente
+            <input value={pickupName} onChange={(e) => setPickupName(e.target.value)} className="app-input" autoComplete="name" />
+          </label>
+          <Button type="submit" disabled={pickupBusy} className="w-full sm:w-auto">
+            Confirmer le retrait
+          </Button>
+        </form>
+      </Card>
+
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

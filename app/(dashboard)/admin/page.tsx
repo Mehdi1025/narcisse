@@ -15,7 +15,7 @@ export default async function AdminPage() {
   if (!user) redirect("/login?next=/admin");
 
   const row = await loadProfileFromSession(supabase);
-  if (profileFromRow(row) !== "admin") redirect("/dashboard");
+  if (profileFromRow(row) !== "admin") redirect("/prestataire");
 
-  return <DashboardApp initialProfile="admin" />;
+  return <DashboardApp />;
 }

@@ -7,7 +7,7 @@ import { Count, Ring, StackChart } from "./glass/charts";
 import type { Reservation } from "@/lib/app/types";
 import type { ViewId } from "../Shell";
 import { AssignButtons, AssignReasons, DayLanes, ReservationDrawer, ResRow, useNow } from "../shared";
-import { Avatar, Button, Card, Empty, Icon, Meter, POLE, Stat, WORKER_TONE } from "../ui";
+import { Avatar, Button, Card, Empty, Icon, Meter, POLE, Stat, workerTone } from "../ui";
 
 const POLE_HEX = { physique: "#D9B8AE", mentale: "#4F6788", sociale: "#7E8F80" } as const;
 
@@ -119,7 +119,7 @@ export default function Overview({ go }: { go: (v: ViewId) => void }) {
           </div>
           <StackChart
             title="Rendez-vous par jour et par travailleuse"
-            series={state.workers.map((w) => ({ label: w.name, color: WORKER_TONE[w.id].hex }))}
+            series={state.workers.map((w) => ({ label: w.name, color: workerTone(w.id).hex }))}
             items={week.map((d) => ({
               label: d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", ""),
               parts: state.workers.map((w) => state.reservations.filter((r) => r.workerId === w.id && !["annulee", "a_affecter"].includes(r.status) && sameDay(new Date(r.start), d)).length),
@@ -187,7 +187,7 @@ export default function Overview({ go }: { go: (v: ViewId) => void }) {
                       <p className="font-serif text-[28px] leading-none">{mine.length}</p>
                     </div>
                     <div className="mt-3 flex items-center gap-3">
-                      <Meter value={occ} color={WORKER_TONE[w.id].bg} />
+                      <Meter value={occ} color={workerTone(w.id).bg} />
                       <span className="w-20 shrink-0 text-right text-[11.5px] text-encre/50">{Math.round(occ * 100)} % / 7 j</span>
                     </div>
                   </li>

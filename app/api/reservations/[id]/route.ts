@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
-import { requireEmployee } from "@/lib/auth/requireEmployee";
+import { requirePrestataire } from "@/lib/auth/requirePrestataire";
 import { sendSalonCancellationEmail } from "@/lib/email/sendSalonCancellation";
 import { sendSalonConfirmationEmail } from "@/lib/email/sendSalonConfirmation";
 import { mapSalonRpcError } from "@/lib/salon/mapSalonRpcError";
@@ -59,7 +59,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
     return NextResponse.json({ reservation: data });
   }
 
-  const emp = await requireEmployee();
+  const emp = await requirePrestataire();
   if ("error" in emp) return emp.error;
   if (!json.status) return NextResponse.json({ error: "Statut requis" }, { status: 400 });
 

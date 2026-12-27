@@ -35,14 +35,21 @@ export async function POST(request: Request) {
   if (!full_name || !phone || !email || !serviceId || !startAt) {
     return NextResponse.json({ error: "Tous les champs sont obligatoires" }, { status: 400 });
   }
-  if (preference && preference !== "lina" && preference !== "t2") {
-    return NextResponse.json({ error: "Préférence invalide" }, { status: 400 });
-  }
   if (Number.isNaN(Date.parse(startAt))) {
     return NextResponse.json({ error: "Créneau invalide" }, { status: 400 });
   }
 
   const db = createAdminClient();
+  if (preference) {
+    const { data: w } = await db
+      .from("workers")
+      .select("id")
+      .eq("id", preference)
+      .eq("active", true)
+      .eq("bookable_online", true)
+      .maybeSingle();
+    if (!w) return NextResponse.json({ error: "Préférence invalide" }, { status: 400 });
+  }
   const { data, error } = await db.rpc("create_salon_reservation", {
     p_client_name: full_name,
     p_client_phone: phone,

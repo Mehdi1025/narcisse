@@ -7,9 +7,10 @@ import { getSupabasePublishableKey, getSupabaseUrl } from "@/lib/supabase/env";
 
 const LEGACY: Record<string, string> = {
   "/dashboard_admin": "/admin",
-  "/dashboard_employe": "/dashboard",
-  "/dashboard_lina": "/dashboard",
-  "/dashboard_travailleuse-2": "/dashboard",
+  "/dashboard_employe": "/prestataire",
+  "/dashboard_lina": "/prestataire",
+  "/dashboard_travailleuse-2": "/prestataire",
+  "/dashboard": "/prestataire",
 };
 
 export async function updateSession(request: NextRequest) {
@@ -19,6 +20,11 @@ export async function updateSession(request: NextRequest) {
   if (LEGACY[path]) {
     const url = request.nextUrl.clone();
     url.pathname = LEGACY[path];
+    return NextResponse.redirect(url);
+  }
+  if (path.startsWith("/dashboard/")) {
+    const url = request.nextUrl.clone();
+    url.pathname = path.replace(/^\/dashboard/, "/prestataire");
     return NextResponse.redirect(url);
   }
 
@@ -40,9 +46,9 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const isAdmin = path === "/admin" || path.startsWith("/admin/");
-  const isEmploye = path === "/dashboard" || path.startsWith("/dashboard/");
+  const isPrestataire = path === "/prestataire" || path.startsWith("/prestataire/");
 
-  if (!isAdmin && !isEmploye) {
+  if (!isAdmin && !isPrestataire) {
     return response;
   }
 
@@ -68,13 +74,13 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (isEmploye && appProfile === "admin") {
+  if (isPrestataire && appProfile === "admin") {
     const url = request.nextUrl.clone();
     url.pathname = "/admin";
     return NextResponse.redirect(url);
   }
 
-  if (isEmploye && appProfile !== "lina" && appProfile !== "t2") {
+  if (isPrestataire && appProfile !== "prestataire") {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

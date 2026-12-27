@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
-import { requireEmployee } from "@/lib/auth/requireEmployee";
 import { revalidateWorkshops } from "@/lib/cache/revalidatePublic";
 import { eurosToCents } from "@/lib/workshops/parsePrice";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, ctx: Ctx) {
+  const admin = await requireAdmin();
+  if ("error" in admin) return admin.error;
+
   const { id } = await ctx.params;
   let json: unknown;
   try {
@@ -40,28 +42,10 @@ export async function PATCH(request: Request, ctx: Ctx) {
     if (c === null) return NextResponse.json({ error: "Tarif invalide" }, { status: 400 });
     patch.price_cents = c;
   }
+  if (body.status === "cancelled") patch.status = "cancelled";
 
-  const admin = await requireAdmin();
-  if (!("error" in admin)) {
-    if (body.status === "cancelled") patch.status = "cancelled";
-    const { data, error } = await admin.supabase.from("workshops").update(patch).eq("id", id).select("*").single();
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    revalidateWorkshops();
-    return NextResponse.json({ workshop: data });
-  }
-
-  const emp = await requireEmployee();
-  if ("error" in emp) return emp.error;
-
-  const { data, error } = await emp.supabase
-    .from("workshops")
-    .update(patch)
-    .eq("id", id)
-    .eq("proposed_by", emp.workerId)
-    .in("status", ["draft", "pending", "rejected"])
-    .select("*")
-    .single();
-
-  if (error || !data) return NextResponse.json({ error: error?.message ?? "Modification impossible" }, { status: 400 });
+  const { data, error } = await admin.supabase.from("workshops").update(patch).eq("id", id).select("*").single();
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  revalidateWorkshops();
   return NextResponse.json({ workshop: data });
 }

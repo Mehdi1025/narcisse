@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
-import { requireEmployee } from "@/lib/auth/requireEmployee";
+import { requirePrestataire } from "@/lib/auth/requirePrestataire";
 import { sendSalonConfirmationEmail } from "@/lib/email/sendSalonConfirmation";
 import { mapSalonRpcError } from "@/lib/salon/mapSalonRpcError";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -51,7 +51,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const emp = await requireEmployee();
+  const emp = await requirePrestataire();
   if ("error" in emp) return emp.error;
 
   try {

@@ -9,6 +9,8 @@ export const config = {
   matcher: [
     "/admin",
     "/admin/:path*",
+    "/prestataire",
+    "/prestataire/:path*",
     "/dashboard",
     "/dashboard/:path*",
     "/dashboard_admin",

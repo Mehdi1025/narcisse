@@ -12,7 +12,7 @@ export type ApiUnavailability = {
 function mapRow(r: ApiUnavailability): Unavailability {
   return {
     id: r.id,
-    workerId: r.worker_id as Unavailability["workerId"],
+    workerId: r.worker_id,
     start: r.start_at,
     end: r.end_at,
     reason: r.reason,
@@ -20,9 +20,12 @@ function mapRow(r: ApiUnavailability): Unavailability {
   };
 }
 
-export async function fetchUnavailabilities(status?: string): Promise<Unavailability[]> {
+export type UnavailabilityScope = "admin" | "prestataire";
+
+export async function fetchUnavailabilities(scope: UnavailabilityScope, status?: string): Promise<Unavailability[]> {
+  const base = scope === "admin" ? "/api/admin/absences" : "/api/prestataire/absences";
   const q = status ? `?status=${encodeURIComponent(status)}` : "";
-  const res = await fetch(`/api/unavailabilities${q}`, { credentials: "same-origin" });
+  const res = await fetch(`${base}${q}`, { credentials: "same-origin" });
   const json = await res.json();
   if (!res.ok) throw new Error(json.error ?? "Chargement impossible");
   return (json.unavailabilities as ApiUnavailability[]).map(mapRow);
@@ -33,7 +36,7 @@ export async function requestUnavailability(body: {
   end_at: string;
   reason: string;
 }): Promise<void> {
-  const res = await fetch("/api/unavailabilities", {
+  const res = await fetch("/api/prestataire/absences", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
@@ -47,7 +50,7 @@ export async function decideUnavailability(
   id: string,
   approve: boolean,
 ): Promise<{ impactedReservationIds?: string[] }> {
-  const res = await fetch(`/api/admin/unavailabilities/${id}`, {
+  const res = await fetch(`/api/admin/absences/${id}`, {
     method: "PATCH",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },

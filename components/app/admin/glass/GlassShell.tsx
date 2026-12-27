@@ -28,7 +28,7 @@ const VIEWS: Item[] = [
   { id: "agenda", label: "Agenda", short: "Agenda", icon: CalendarDays, description: "Le planning de l'équipe, jour par jour.", hint: "Qui est libre demain après-midi ?" },
   { id: "reservations", label: "Réservations", short: "Résa.", icon: ClipboardList, description: "Toutes les réservations, en ligne et au comptoir.", hint: "Retrouver la réservation d'une cliente…" },
   { id: "tasks", label: "Tâches", short: "Tâches", icon: ListChecks, description: "Publier, attribuer et valider les tâches internes.", hint: "Quelles tâches sont à valider ?" },
-  { id: "team", label: "Équipe", short: "Équipe", icon: Users, description: "Habilitations, compétences et indisponibilités.", hint: "Qui peut réaliser un browlift ?" },
+  { id: "team", label: "Prestataires", short: "Équipe", icon: Users, description: "Prestataires, habilitations et indisponibilités.", hint: "Qui peut réaliser un browlift ?" },
   { id: "notifications", label: "Notifications", short: "Alertes", icon: Bell, description: "Demandes et alertes venant de l'équipe.", hint: "Quoi de neuf dans l'équipe ?" },
   { id: "boutique", label: "Boutique", short: "Boutique", icon: ShoppingBag, description: "Catalogue e-commerce : produits, vitrine et collection.", hint: "Ajouter ou publier un produit…" },
   { id: "events", label: "Événements", short: "Évén.", icon: Sparkles, description: "Valider les ateliers proposés par l'équipe et suivre les inscriptions.", hint: "Quels ateliers sont à valider ?" },
@@ -77,8 +77,8 @@ export default function GlassShell({ view, go, children }: { view: ViewId; go: (
 
   const { contextSafe } = useGSAP({ scope: root });
   /** Navigation avec sortie floutée, puis entrée chorégraphiée. */
-  const navigate = contextSafe((next: ViewId, p?: Profile) => {
-    if (p || reduced || !content.current || next === view) return go(next, p);
+  const navigate = contextSafe((next: ViewId) => {
+    if (reduced || !content.current || next === view) return go(next);
     leaving.current?.kill();
     leaving.current = gsap.to(content.current, { opacity: 0, filter: "blur(8px)", duration: 0.14, ease: "power1.in", onComplete: () => go(next) });
   });
@@ -190,10 +190,11 @@ export default function GlassShell({ view, go, children }: { view: ViewId; go: (
             </button>
           </div>
           <div className="nx-raised flex items-center gap-1 rounded-full p-1 text-[11.5px]">
-            <span className="px-2 text-encre/55">Voir en tant que</span>
-            <span className="rounded-full bg-encre px-3 py-1 text-ivoire">Admin</span>
-            <button onClick={() => navigate("today", "lina")} className="rounded-full px-3 py-1 hover:bg-encre/[0.06]">Lina</button>
-            <button onClick={() => navigate("today", "t2")} className="rounded-full px-3 py-1 hover:bg-encre/[0.06]">Trav. 2</button>
+            <span className="px-2 text-encre/55">Espace</span>
+            <span className="rounded-full bg-encre px-3 py-1 text-ivoire">Administration</span>
+            <a href="/prestataire" className="rounded-full px-3 py-1 hover:bg-encre/[0.06]">
+              Prestataire
+            </a>
           </div>
         </footer>
       </div>
@@ -270,13 +271,9 @@ function Palette({ open, close, go }: { open: boolean; close: () => void; go: (v
         .sort((a, b) => a.start.localeCompare(b.start))
         .slice(0, 5)
     : [];
-  const profiles = [
-    { p: "lina" as const, label: "Voir l'espace de Lina" },
-    { p: "t2" as const, label: "Voir l'espace de Travailleuse 2" },
-  ].filter((x) => match(x.label));
-  const pick = (v: ViewId, p?: Profile) => {
+  const pick = (v: ViewId) => {
     close();
-    go(v, p);
+    go(v);
   };
   const row = "flex w-full items-center gap-3 rounded-xl border border-[var(--nx-line)] bg-[var(--nx-inner)] px-3 py-2.5 text-left hover:bg-[var(--nx-raised)]";
   return (
@@ -308,14 +305,7 @@ function Palette({ open, close, go }: { open: boolean; close: () => void; go: (v
             <ChevronRight size={15} className="text-encre/40" />
           </button>
         ))}
-        {profiles.length > 0 && <p className="app-label mt-1">Démo</p>}
-        {profiles.map((x) => (
-          <button key={x.p} className={row} onClick={() => pick("today", x.p)}>
-            <ArrowUpRight size={16} className="text-encre/55" />
-            <span className="flex-1 text-[13.5px]">{x.label}</span>
-          </button>
-        ))}
-        {!views.length && !resas.length && !profiles.length && <p className="py-4 text-center text-[13px] text-encre/50">Aucun résultat.</p>}
+        {!views.length && !resas.length && <p className="py-4 text-center text-[13px] text-encre/50">Aucun résultat.</p>}
       </div>
     </Modal>
   );

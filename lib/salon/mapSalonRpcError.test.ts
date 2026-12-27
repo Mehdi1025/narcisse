@@ -6,6 +6,10 @@ describe("mapSalonRpcError", () => {
     const r = mapSalonRpcError({ message: "CRENEAU_INDISPONIBLE" });
     expect(r.status).toBe(409);
   });
+  it("409 pour SQLSTATE 23P01 / reservations_no_overlap", () => {
+    expect(mapSalonRpcError({ code: "23P01", message: "conflict" }).status).toBe(409);
+    expect(mapSalonRpcError({ message: "reservations_no_overlap violated" }).status).toBe(409);
+  });
   it("400 pour CRENEAU_PASSE", () => {
     expect(mapSalonRpcError({ message: "CRENEAU_PASSE" }).status).toBe(400);
   });

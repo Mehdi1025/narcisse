@@ -1,8 +1,11 @@
 // Modèle de données des espaces de gestion (calqué sur le futur schéma de base de données).
 
-export type WorkerId = "lina" | "t2";
+export type WorkerId = string;
 export type Pole = "mentale" | "physique" | "sociale";
-export type Profile = "admin" | WorkerId;
+export type Profile = "admin" | "prestataire";
+
+/** Destinataire des notifications démo : admin ou identifiant worker. */
+export type NotificationRecipient = "admin" | WorkerId;
 
 export type Service = {
   id: string;
@@ -71,8 +74,8 @@ export type Unavailability = {
   status: UnavailabilityStatus;
 };
 
-export type Notification = { id: string; to: Profile; text: string; at: string; read: boolean };
-export type LogEntry = { id: string; at: string; actor: Profile | "systeme"; text: string };
+export type Notification = { id: string; to: NotificationRecipient; text: string; at: string; read: boolean };
+export type LogEntry = { id: string; at: string; actor: Profile | WorkerId | "systeme"; text: string };
 
 export type AppState = {
   version: number;

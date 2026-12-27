@@ -160,6 +160,10 @@ export type SalonReservationTableRow = {
 export type SalonWorkerTableRow = {
   id: string;
   name: string;
+  first_name: string;
+  last_name: string;
+  active: boolean;
+  bookable_online: boolean;
   initials: string;
   work_days: number[];
   hours_start: number;
@@ -193,7 +197,7 @@ export type Database = {
     Tables: {
       workers: {
         Row: SalonWorkerTableRow;
-        Insert: SalonWorkerTableRow;
+        Insert: Omit<SalonWorkerTableRow, "id"> & { id?: string };
         Update: Partial<SalonWorkerTableRow>;
         Relationships: [];
       };

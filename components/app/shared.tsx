@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useStore, useToast } from "@/lib/app/store";
 import { canAssign, clientOf, fmtShort, fmtTime, sameDay, serviceOf, workerName } from "@/lib/app/rules";
 import type { Reservation, WorkerId } from "@/lib/app/types";
-import { Avatar, Button, Chip, Drawer, Icon, PoleDot, StatusBadge, WORKER_TONE, cx } from "./ui";
+import { Avatar, Button, Chip, Drawer, Icon, PoleDot, StatusBadge, cx, workerTone } from "./ui";
 
 export const DAY_START = 9;
 export const DAY_END = 19;
@@ -102,7 +102,7 @@ function ResBlock({ r, hourPx, onClick }: { r: Reservation; hourPx: number; onCl
   const c = clientOf(state, r.clientId);
   const top = (hOf(r.start) - DAY_START) * hourPx;
   const h = Math.max(28, (hOf(r.end) - hOf(r.start)) * hourPx - 3);
-  const tone = r.workerId ? WORKER_TONE[r.workerId] : null;
+  const tone = r.workerId ? workerTone(r.workerId) : null;
   const done = r.status === "terminee" || r.status === "absence";
   return (
     <button
@@ -149,7 +149,7 @@ export function AssignButtons({ r, size = "sm" }: { r: Reservation; size?: "sm" 
               })();
             }}
           >
-            <span className={cx("h-2 w-2 rounded-full", WORKER_TONE[w.id].bg)} />
+            <span className={cx("h-2 w-2 rounded-full", workerTone(w.id).bg)} />
             {w.name}
           </Button>
         );
@@ -266,7 +266,7 @@ export function ResRow({ r, onClick, right }: { r: Reservation; onClick?: () => 
           <p className="font-serif text-[20px] leading-none tabular-nums">{fmtTime(r.start)}</p>
           <p className="mt-1 text-[10.5px] text-encre/45">{sv?.duration} min</p>
         </div>
-        <span className="h-9 w-[3px] shrink-0 rounded-full" style={{ background: r.workerId ? WORKER_TONE[r.workerId].hex : "transparent", border: r.workerId ? undefined : "1px dashed #96433A" }} />
+        <span className="h-9 w-[3px] shrink-0 rounded-full" style={{ background: r.workerId ? workerTone(r.workerId).hex : "transparent", border: r.workerId ? undefined : "1px dashed #96433A" }} />
         <div className="min-w-0">
           <p className="truncate text-[14px] font-medium">{c?.name}</p>
           <p className="truncate text-[12.5px] text-encre/55">{sv?.name}</p>

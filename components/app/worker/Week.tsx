@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useStore } from "@/lib/app/store";
 import { clientOf, fmtTime, sameDay, serviceOf, startOfDay } from "@/lib/app/rules";
 import type { WorkerId } from "@/lib/app/types";
-import { Icon, WORKER_TONE, cx } from "../ui";
+import { Icon, workerTone, cx } from "../ui";
 
 export default function Week({ me }: { me: WorkerId }) {
   const { state } = useStore();
@@ -49,7 +49,7 @@ export default function Week({ me }: { me: WorkerId }) {
               ))}
               <ul className="space-y-2">
                 {items.map((r) => (
-                  <li key={r.id} className={cx("rounded-xl border-l-[3px] px-3 py-2", WORKER_TONE[me].soft, r.status === "terminee" && "opacity-55")} style={{ borderLeftColor: WORKER_TONE[me].hex }}>
+                  <li key={r.id} className={cx("rounded-xl border-l-[3px] px-3 py-2", workerTone(me).soft, r.status === "terminee" && "opacity-55")} style={{ borderLeftColor: workerTone(me).hex }}>
                     <p className="text-[12px] tabular-nums text-encre/55">{fmtTime(r.start)} – {fmtTime(r.end)}</p>
                     <p className="text-[13px] font-medium leading-snug">{clientOf(state, r.clientId)?.name}</p>
                     <p className="text-[12px] leading-snug text-encre/60">{serviceOf(state, r.serviceId)?.name}</p>

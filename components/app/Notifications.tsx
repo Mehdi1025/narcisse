@@ -2,18 +2,28 @@
 import { useEffect } from "react";
 import { useStore } from "@/lib/app/store";
 import { fmtShort, fmtTime, sameDay } from "@/lib/app/rules";
-import type { Profile } from "@/lib/app/types";
+import type { Profile, WorkerId } from "@/lib/app/types";
 import { Card, Empty, cx } from "./ui";
 
-export default function Notifications({ me }: { me: Profile }) {
+export default function Notifications({
+  profile,
+  workerId,
+}: {
+  profile: Profile;
+  workerId?: WorkerId;
+}) {
   const { state, dispatch } = useStore();
-  const list = state.notifications.filter((n) => n.to === me);
-  // Snapshot des non-lues au moment de l'ouverture, puis tout marquer comme lu.
+  const list = state.notifications.filter((n) => {
+    if (profile === "admin") return n.to === "admin";
+    if (workerId) return n.to === workerId || n.to === "prestataire";
+    return n.to === "prestataire";
+  });
+  const readKey = profile === "admin" ? "admin" : (workerId ?? "prestataire");
   const unreadIds = new Set(list.filter((n) => !n.read).map((n) => n.id));
   useEffect(() => {
-    const t = setTimeout(() => dispatch({ type: "readAll", to: me }), 1200);
+    const t = setTimeout(() => dispatch({ type: "readAll", to: readKey }), 1200);
     return () => clearTimeout(t);
-  }, [dispatch, me]);
+  }, [dispatch, readKey]);
 
   return (
     <Card className="max-w-3xl">

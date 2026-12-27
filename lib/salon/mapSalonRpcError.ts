@@ -7,8 +7,20 @@ const MESSAGES: Record<string, { status: number; message: string }> = {
 
 const GENERIC = { status: 400, message: "Réservation impossible pour ce créneau. Réessayez ou contactez le salon." };
 
+function isOverlapUnavailable(error: { message?: string; code?: string }): boolean {
+  const msg = error.message?.trim() ?? "";
+  const code = error.code?.trim() ?? "";
+  if (code === "23P01") return true;
+  if (msg.includes("reservations_no_overlap") || msg.includes("23P01")) return true;
+  if (msg === "CRENEAU_INDISPONIBLE" || msg.includes("CRENEAU_INDISPONIBLE")) return true;
+  return false;
+}
+
 /** Traduit un message d'exception RPC salon (détection par code métier uniquement). */
-export function mapSalonRpcError(error: { message?: string }): { status: number; message: string } {
+export function mapSalonRpcError(error: { message?: string; code?: string }): { status: number; message: string } {
+  if (isOverlapUnavailable(error)) {
+    return MESSAGES.CRENEAU_INDISPONIBLE!;
+  }
   const msg = error.message?.trim() ?? "";
   for (const code of Object.keys(MESSAGES)) {
     if (msg === code || msg.includes(code)) return MESSAGES[code]!;

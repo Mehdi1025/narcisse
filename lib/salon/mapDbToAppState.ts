@@ -3,6 +3,8 @@ import type { AppState, Reservation, Worker } from "@/lib/app/types";
 export type DbWorker = {
   id: string;
   name: string;
+  first_name?: string | null;
+  last_name?: string | null;
   initials: string;
   work_days: number[];
   hours_start: number;
@@ -40,10 +42,16 @@ export type DbUnavailability = {
   status: string;
 };
 
+function workerDisplayName(w: DbWorker): string {
+  const fromParts = [w.first_name, w.last_name].filter(Boolean).join(" ").trim();
+  if (fromParts) return fromParts;
+  return w.name;
+}
+
 export function mapWorker(w: DbWorker): Worker {
   return {
-    id: w.id as Worker["id"],
-    name: w.name,
+    id: w.id,
+    name: workerDisplayName(w),
     initials: w.initials,
     days: w.work_days,
     hours: { start: Number(w.hours_start), end: Number(w.hours_end) },
@@ -59,8 +67,8 @@ export function mapReservation(r: DbReservation): Reservation {
     serviceId: r.service_id,
     start: r.start_at,
     end: r.end_at,
-    workerId: r.worker_id as Reservation["workerId"],
-    preference: r.preference as Reservation["preference"],
+    workerId: r.worker_id,
+    preference: r.preference,
     status: r.status as Reservation["status"],
     source: r.source as Reservation["source"],
     createdAt: "",
@@ -86,7 +94,7 @@ export function buildSalonAppState(input: {
     reservations: input.reservations.map(mapReservation),
     unavailabilities: input.unavailabilities.map((u) => ({
       id: u.id,
-      workerId: u.worker_id as Worker["id"],
+      workerId: u.worker_id,
       start: u.start_at,
       end: u.end_at,
       reason: u.reason,

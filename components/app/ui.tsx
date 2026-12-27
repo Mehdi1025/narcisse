@@ -6,11 +6,20 @@ import type { Pole, ReservationStatus, TaskStatus, WorkerId } from "@/lib/app/ty
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
-/** Couleur d'identification de chaque travailleuse (choix d'interface, ajustable). */
-export const WORKER_TONE: Record<WorkerId, { bg: string; soft: string; text: string; ring: string; hex: string }> = {
+const WORKER_TONE_PRESET: Record<string, { bg: string; soft: string; text: string; ring: string; hex: string }> = {
   lina: { bg: "bg-bordeaux", soft: "bg-bordeaux/10", text: "text-bordeaux", ring: "ring-bordeaux/30", hex: "#96433A" },
   t2: { bg: "bg-egeen", soft: "bg-egeen/10", text: "text-egeen", ring: "ring-egeen/30", hex: "#4F6788" },
+  default: { bg: "bg-egeen", soft: "bg-egeen/10", text: "text-egeen", ring: "ring-egeen/30", hex: "#4F6788" },
 };
+
+/** Couleur d'identification par prestataire (presets legacy + défaut). */
+export function workerTone(id: WorkerId) {
+  return WORKER_TONE_PRESET[id] ?? WORKER_TONE_PRESET.default;
+}
+
+/** @deprecated Préférer workerTone(id) */
+export const WORKER_TONE: Record<string, { bg: string; soft: string; text: string; ring: string; hex: string }> =
+  WORKER_TONE_PRESET;
 
 export const POLE: Record<Pole | "transverse", { label: string; dot: string }> = {
   mentale: { label: "Santé mentale", dot: "bg-egeen" },
@@ -19,8 +28,9 @@ export const POLE: Record<Pole | "transverse", { label: string; dot: string }> =
   transverse: { label: "Transverse", dot: "bg-gris/50" },
 };
 
-export function Avatar({ id, label, size = 32 }: { id: WorkerId | "admin"; label: string; size?: number }) {
-  const tone = id === "admin" ? "bg-rose text-encre" : `${WORKER_TONE[id].bg} text-papier`;
+export function Avatar({ id, label, size = 32 }: { id: WorkerId | "admin" | "prestataire"; label: string; size?: number }) {
+  const tone =
+    id === "admin" ? "bg-rose text-encre" : id === "prestataire" ? "bg-sauge text-papier" : `${workerTone(id).bg} text-papier`;
   return (
     <span className={cx("inline-grid shrink-0 place-items-center rounded-full font-medium", tone)} style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden>
       {label}

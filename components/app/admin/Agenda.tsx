@@ -4,7 +4,7 @@ import { useStore } from "@/lib/app/store";
 import { fmtDay, sameDay, startOfDay } from "@/lib/app/rules";
 import type { Reservation } from "@/lib/app/types";
 import { DayLanes, ReservationDrawer } from "../shared";
-import { Button, Card, Icon, WORKER_TONE, cx } from "../ui";
+import { Button, Card, Icon, workerTone, cx } from "../ui";
 
 export default function AdminAgenda() {
   const { state } = useStore();
@@ -38,7 +38,7 @@ export default function AdminAgenda() {
         <Button size="sm" variant="ghost" onClick={() => setDay(startOfDay(new Date()))}>Aujourd&apos;hui</Button>
         <div className="ml-auto flex items-center gap-4 text-[12px] text-encre/60">
           {state.workers.map((w) => (
-            <span key={w.id} className="flex items-center gap-1.5"><span className={cx("h-2.5 w-2.5 rounded-full", WORKER_TONE[w.id].bg)} />{w.name}</span>
+            <span key={w.id} className="flex items-center gap-1.5"><span className={cx("h-2.5 w-2.5 rounded-full", workerTone(w.id).bg)} />{w.name}</span>
           ))}
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border border-dashed border-bordeaux" />À affecter</span>
         </div>

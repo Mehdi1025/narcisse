@@ -29,7 +29,7 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 23. **`041_rls_helpers_execute.sql`** — rétablit EXECUTE `authenticated` sur helpers RLS (`is_admin`, etc.)
 24. **`042_salon_hardening.sql`** — validation créneaux, verrous, exclusion, transitions, absences RLS — **déjà en prod** (SQL appliqué) ; **code** aligné après merge `lot-s` → `main` (déploiement Vercel **sans** nouvelle migration).
 
-25. **`043_admin_prestataires.sql`** puis **`044_salon_prestataires_n.sql`** — lot P (branche `lot-p`, **pas en prod** avant audit).
+25. **`043_admin_prestataires.sql`** puis **`044_salon_prestataires_n.sql`** — lot P (branche `lot-p`, **code TypeScript aligné sur `lot-p`**, **pas en prod** avant audit migrations + revue). Voir `docs/ARCHITECTURE_ROLES.md`.
 
 > **042 déjà faite** — le contrôle ci-dessous ne sert qu’en cas de ré-application sur une autre base :
 

@@ -2,7 +2,7 @@
 // Prestations reprises de la direction éditoriale ; durées, horaires, habilitations et clientes = exemples à remplacer.
 import type { AppState, Reservation, Service, Task, Worker } from "./types";
 
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 
 export const SERVICES: Service[] = [
   { id: "consultation", name: "Consultation individuelle", pole: "mentale", duration: 60 },

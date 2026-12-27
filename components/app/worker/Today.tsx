@@ -37,7 +37,7 @@ export default function Today({ me, go }: { me: WorkerId; go: (v: ViewId) => voi
   const act = (r: Reservation, status: Reservation["status"], msg: string) => {
     void (async () => {
       try {
-        await dispatch({ type: "setReservationStatus", id: r.id, status, by: me });
+        await dispatch({ type: "setReservationStatus", id: r.id, status, by: "prestataire" });
         toast(msg, status === "absence" ? "warn" : "ok");
       } catch (e) {
         toast(e instanceof Error ? e.message : "Mise à jour impossible", "warn");
@@ -131,9 +131,9 @@ export default function Today({ me, go }: { me: WorkerId; go: (v: ViewId) => voi
                     <StatusBadge kind="task" status={t.status} />
                   </div>
                   {t.status === "attribuee" ? (
-                    <Button size="sm" variant="soft" onClick={() => { dispatch({ type: "setTaskStatus", id: t.id, status: "en_cours", by: me }); toast("Tâche démarrée"); }}>Démarrer</Button>
+                    <Button size="sm" variant="soft" onClick={() => { dispatch({ type: "setTaskStatus", id: t.id, status: "en_cours", by: "prestataire" }); toast("Tâche démarrée"); }}>Démarrer</Button>
                   ) : (
-                    <Button size="sm" onClick={() => { dispatch({ type: "setTaskStatus", id: t.id, status: "terminee", by: me }); toast("Envoyée pour validation"); }}>Terminer</Button>
+                    <Button size="sm" onClick={() => { dispatch({ type: "setTaskStatus", id: t.id, status: "terminee", by: "prestataire" }); toast("Envoyée pour validation"); }}>Terminer</Button>
                   )}
                 </li>
               ))}

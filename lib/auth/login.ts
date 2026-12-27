@@ -1,11 +1,6 @@
 /** Identifiants affichés à l’écran → e-mails techniques Supabase Auth. */
 const EMAIL_BY_USERNAME: Record<string, string> = {
   admin: "admin@narcisse.local",
-  lina: "lina@narcisse.local",
-  t2: "t2@narcisse.local",
-  travailleuse2: "t2@narcisse.local",
-  "travailleuse-2": "t2@narcisse.local",
-  "travailleuse deux": "t2@narcisse.local",
 };
 
 export function resolveLoginEmail(identifier: string): string | null {
@@ -19,22 +14,24 @@ export function resolveLoginEmail(identifier: string): string | null {
 
 import type { Profile } from "@/lib/app/types";
 
-export function dashboardForProfile(profile: Profile): "/admin" | "/dashboard" {
-  return profile === "admin" ? "/admin" : "/dashboard";
+export function dashboardForProfile(profile: Profile): "/admin" | "/prestataire" {
+  return profile === "admin" ? "/admin" : "/prestataire";
 }
 
 /** Anciennes URLs → nouvelles (après login ou redirection). */
-export function normalizeAppPath(path: string | null): "/admin" | "/dashboard" | null {
+export function normalizeAppPath(path: string | null): "/admin" | "/prestataire" | null {
   if (!path) return null;
   if (path.startsWith("/dashboard_admin")) return "/admin";
   if (
     path.startsWith("/dashboard_employe") ||
     path.startsWith("/dashboard_lina") ||
-    path.startsWith("/dashboard_travailleuse")
+    path.startsWith("/dashboard_travailleuse") ||
+    path === "/dashboard" ||
+    path.startsWith("/dashboard/")
   ) {
-    return "/dashboard";
+    return "/prestataire";
   }
   if (path === "/admin" || path.startsWith("/admin/")) return "/admin";
-  if (path === "/dashboard" || path.startsWith("/dashboard/")) return "/dashboard";
+  if (path === "/prestataire" || path.startsWith("/prestataire/")) return "/prestataire";
   return null;
 }

@@ -38,19 +38,20 @@ export type Action =
   | { type: "mergeUnavailabilities"; unavailabilities: AppState["unavailabilities"] }
   | { type: "toggleSkill"; workerId: WorkerId; skill: string }
   | { type: "incident"; by: WorkerId; text: string }
-  | { type: "readAll"; to: Profile }
+  | { type: "readAll"; to: Profile | WorkerId }
   | { type: "mergeReservations"; reservations: Reservation[]; clients: Client[] }
   | { type: "mergeCatalog"; workers: Worker[]; services: Service[] }
   | { type: "replace"; state: AppState }
   | { type: "reset" };
 
-function notify(s: AppState, to: Profile, text: string): AppState {
+function notify(s: AppState, to: AppState["notifications"][0]["to"], text: string): AppState {
   return { ...s, notifications: [{ id: uid("n"), to, text, at: now(), read: false }, ...s.notifications].slice(0, 80) };
 }
-function log(s: AppState, actor: Profile | "systeme", text: string): AppState {
+function log(s: AppState, actor: Profile | WorkerId | "systeme", text: string): AppState {
   return { ...s, log: [{ id: uid("l"), at: now(), actor, text }, ...s.log].slice(0, 120) };
 }
-const who = (s: AppState, p: Profile) => (p === "admin" ? "L'administratrice" : workerName(s, p));
+const who = (s: AppState, p: Profile | WorkerId) =>
+  p === "admin" ? "L'administratrice" : p === "prestataire" ? "Prestataire" : workerName(s, p);
 
 function reducer(s: AppState, a: Action): AppState {
   switch (a.type) {
@@ -162,7 +163,13 @@ type Ctx = {
   refreshUnavailabilities: () => Promise<void>;
 };
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+export function StoreProvider({
+  children,
+  syncRole = "admin",
+}: {
+  children: ReactNode;
+  syncRole?: "admin" | "prestataire";
+}) {
   const [state, dispatchRaw] = useReducer(reducer, undefined, load);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -184,7 +191,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const refreshUnavailabilities = useCallback(async () => {
     try {
-      const unavailabilities = await fetchUnavailabilities();
+      const unavailabilities = await fetchUnavailabilities(syncRole);
       skipSave.current = true;
       dispatchRaw({ type: "mergeUnavailabilities", unavailabilities });
     } catch (e) {
@@ -200,7 +207,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       console.error("catalog_sync", e instanceof Error ? e.message : e);
     }
-  }, []);
+  }, [syncRole]);
 
   useEffect(() => {
     void Promise.all([refreshReservations(), refreshCatalog(), refreshUnavailabilities()]);
