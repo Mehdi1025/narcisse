@@ -65,6 +65,11 @@ export async function fetchReservations(): Promise<{ reservations: Reservation[]
   return mapApiRows((json.reservations ?? []) as ApiReservationRow[]);
 }
 
+export type CreateReservationResult = {
+  preferenceUnavailable?: boolean;
+  status?: string;
+};
+
 export async function apiCreateReservation(body: {
   clientName: string;
   phone: string;
@@ -72,7 +77,7 @@ export async function apiCreateReservation(body: {
   serviceId: string;
   startAt: string;
   preference: WorkerId | null;
-}): Promise<void> {
+}): Promise<CreateReservationResult> {
   const res = await fetch("/api/reservations", {
     method: "POST",
     credentials: "same-origin",
@@ -81,6 +86,10 @@ export async function apiCreateReservation(body: {
   });
   const json = await res.json();
   if (!res.ok) throw new Error(json.error ?? "Création impossible");
+  return {
+    preferenceUnavailable: Boolean(json.preferenceUnavailable),
+    status: typeof json.status === "string" ? json.status : undefined,
+  };
 }
 
 export async function apiAssignReservation(id: string, workerId: WorkerId): Promise<void> {

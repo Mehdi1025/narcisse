@@ -161,7 +161,7 @@ function CreateReservation({ open, onClose }: { open: boolean; onClose: () => vo
           if (!valid) return;
           void (async () => {
             try {
-              await dispatch({
+              const created = await dispatch({
                 type: "createReservation",
                 clientName: name,
                 phone: phone.trim(),
@@ -170,7 +170,13 @@ function CreateReservation({ open, onClose }: { open: boolean; onClose: () => vo
                 start: start.toISOString(),
                 preference: pref || null,
               });
-              toast(pref && prefCheck?.ok ? `Réservation confirmée avec ${workerName(state, pref)}` : "Réservation ajoutée à la file d'affectation");
+              if (created?.preferenceUnavailable && pref) {
+                toast(`RDV créé à affecter : ${workerName(state, pref)} indisponible sur ce créneau`);
+              } else if (created?.status === "confirmee" && pref) {
+                toast(`Réservation confirmée avec ${workerName(state, pref)}`);
+              } else {
+                toast("Réservation ajoutée à la file d'affectation");
+              }
               setName("");
               setPhone("");
               setEmail("");

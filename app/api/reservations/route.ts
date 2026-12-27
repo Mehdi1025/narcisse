@@ -120,7 +120,7 @@ export async function POST(request: Request) {
     const mapped = mapSalonRpcError(error);
     return NextResponse.json({ error: mapped.message }, { status: mapped.status });
   }
-  const row = data as { id?: string } | null;
+  const row = data as { id?: string; preference_unavailable?: boolean; status?: string } | null;
   if (row?.id) {
     try {
       await sendSalonConfirmationEmail(row.id);
@@ -128,5 +128,9 @@ export async function POST(request: Request) {
       /* ignore */
     }
   }
-  return NextResponse.json({ reservation: data });
+  return NextResponse.json({
+    reservation: data,
+    preferenceUnavailable: Boolean(row?.preference_unavailable),
+    status: row?.status,
+  });
 }

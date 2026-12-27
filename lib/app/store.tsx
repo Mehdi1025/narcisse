@@ -9,6 +9,7 @@ import {
   apiCreateReservation,
   apiPatchReservationStatus,
   fetchReservations,
+  type CreateReservationResult,
 } from "./reservationsApi";
 import type { AppState, Client, Profile, Reservation, Service, Worker, WorkerId } from "./types";
 
@@ -52,7 +53,7 @@ function reducer(s: AppState, a: Action): AppState {
 
 type Ctx = {
   state: AppState;
-  dispatch: (a: Action) => void | Promise<void>;
+  dispatch: (a: Action) => void | Promise<CreateReservationResult | void>;
   refreshReservations: () => Promise<void>;
   refreshCatalog: () => Promise<void>;
   refreshUnavailabilities: () => Promise<void>;
@@ -109,11 +110,11 @@ export function StoreProvider({
   }, [refreshReservations, refreshCatalog, refreshUnavailabilities]);
 
   const dispatch = useCallback(
-    (a: Action) => {
+    (a: Action): void | Promise<CreateReservationResult | void> => {
       const sync = async () => {
         switch (a.type) {
-          case "createReservation":
-            await apiCreateReservation({
+          case "createReservation": {
+            const created = await apiCreateReservation({
               clientName: a.clientName,
               phone: a.phone,
               email: a.email,
@@ -122,7 +123,8 @@ export function StoreProvider({
               preference: a.preference,
             });
             await refreshReservations();
-            return;
+            return created;
+          }
           case "assign":
             await apiAssignReservation(a.id, a.workerId);
             await refreshReservations();

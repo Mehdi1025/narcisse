@@ -3,6 +3,10 @@ const MESSAGES: Record<string, { status: number; message: string }> = {
   CRENEAU_TROP_LOIN: { status: 400, message: "Les réservations en ligne sont limitées aux 90 prochains jours." },
   CRENEAU_INVALIDE: { status: 400, message: "L'heure choisie n'est pas un créneau valide (pas de 15 minutes)." },
   CRENEAU_INDISPONIBLE: { status: 409, message: "Ce créneau vient d'être pris — choisissez-en un autre." },
+  HORS_OUVERTURE: { status: 400, message: "Le salon est fermé à cet horaire" },
+  FERMETURE_SALON: { status: 400, message: "Le salon est fermé à cet horaire" },
+  PRESTATION_INACTIVE: { status: 400, message: "Cette prestation n'est pas réservable en ligne" },
+  PRESTATION_NON_RESERVABLE: { status: 400, message: "Cette prestation n'est pas réservable en ligne" },
 };
 
 const GENERIC = { status: 400, message: "Réservation impossible pour ce créneau. Réessayez ou contactez le salon." };

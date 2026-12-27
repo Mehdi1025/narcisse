@@ -13,6 +13,18 @@ describe("mapSalonRpcError", () => {
   it("400 pour CRENEAU_PASSE", () => {
     expect(mapSalonRpcError({ message: "CRENEAU_PASSE" }).status).toBe(400);
   });
+  it("400 salon fermé (HORS_OUVERTURE / FERMETURE_SALON)", () => {
+    expect(mapSalonRpcError({ message: "HORS_OUVERTURE" }).message).toBe("Le salon est fermé à cet horaire");
+    expect(mapSalonRpcError({ message: "FERMETURE_SALON" }).message).toBe("Le salon est fermé à cet horaire");
+  });
+  it("400 prestation non réservable en ligne", () => {
+    expect(mapSalonRpcError({ message: "PRESTATION_INACTIVE" }).message).toBe(
+      "Cette prestation n'est pas réservable en ligne",
+    );
+    expect(mapSalonRpcError({ message: "PRESTATION_NON_RESERVABLE" }).message).toBe(
+      "Cette prestation n'est pas réservable en ligne",
+    );
+  });
   it("message générique pour erreur inconnue", () => {
     const r = mapSalonRpcError({ message: "Commande introuvable" });
     expect(r.status).toBe(400);
