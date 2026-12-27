@@ -32,6 +32,38 @@ end;
 $$;
 
 do $$
+declare
+  tid uuid;
+begin
+  insert into public.recurring_charges (
+    label, category, amount_cents, frequency, due_day, start_date
+  ) values (
+    'Trim test', 'assurances', 30000, 'trimestrielle', 10, '2026-01-01'::date
+  )
+  returning id into tid;
+
+  perform public.pointer_recurring_charge(tid, '2026-01-01'::date);
+
+  begin
+    perform public.pointer_recurring_charge(tid, '2026-02-01'::date);
+    raise exception 'FAIL: février hors échéance trimestrielle';
+  exception
+    when others then
+      if position('MOIS_HORS_ECHEANCE' in sqlerrm) = 0 then
+        raise exception 'FAIL: attendu MOIS_HORS_ECHEANCE, obtenu %', sqlerrm;
+      end if;
+  end;
+
+  if not public.is_recurring_charge_due_month('trimestrielle', '2026-01-01'::date, '2026-04-01'::date) then
+    raise exception 'FAIL: avril devrait être dû';
+  end if;
+
+  delete from public.expenses where recurring_charge_id = tid;
+  delete from public.recurring_charges where id = tid;
+end;
+$$;
+
+do $$
 begin
   if has_table_privilege('anon', 'public.expenses'::regclass, 'SELECT')
      or has_table_privilege('authenticated', 'public.expenses'::regclass, 'SELECT') then

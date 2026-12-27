@@ -1,34 +1,23 @@
--- 050 — Lot R1 : dépenses, charges fixes, bucket justificatifs
+-- 050 — Lot R1 : dépenses, charges fixes, bucket justificatifs (rejouable)
 
-create type public.expense_category as enum (
-  'loyer',
-  'energie',
-  'assurances',
-  'logiciels_abonnements',
-  'produits_fournitures',
-  'marketing',
-  'honoraires',
-  'banque',
-  'impots_taxes',
-  'commissions_prestataires',
-  'autres'
-);
+do $$
+begin
+  if not exists (select 1 from pg_type t join pg_namespace n on n.oid = t.typnamespace where n.nspname = 'public' and t.typname = 'expense_category') then
+    create type public.expense_category as enum (
+      'loyer', 'energie', 'assurances', 'logiciels_abonnements', 'produits_fournitures',
+      'marketing', 'honoraires', 'banque', 'impots_taxes', 'commissions_prestataires', 'autres'
+    );
+  end if;
+  if not exists (select 1 from pg_type t join pg_namespace n on n.oid = t.typnamespace where n.nspname = 'public' and t.typname = 'recurring_charge_frequency') then
+    create type public.recurring_charge_frequency as enum ('mensuelle', 'trimestrielle', 'annuelle');
+  end if;
+  if not exists (select 1 from pg_type t join pg_namespace n on n.oid = t.typnamespace where n.nspname = 'public' and t.typname = 'expense_payment_method') then
+    create type public.expense_payment_method as enum ('carte', 'virement', 'prelevement', 'especes', 'autre');
+  end if;
+end;
+$$;
 
-create type public.recurring_charge_frequency as enum (
-  'mensuelle',
-  'trimestrielle',
-  'annuelle'
-);
-
-create type public.expense_payment_method as enum (
-  'carte',
-  'virement',
-  'prelevement',
-  'especes',
-  'autre'
-);
-
-create table public.recurring_charges (
+create table if not exists public.recurring_charges (
   id uuid primary key default gen_random_uuid(),
   label text not null check (char_length(trim(label)) > 0),
   category public.expense_category not null,
@@ -41,7 +30,7 @@ create table public.recurring_charges (
   created_at timestamptz not null default now()
 );
 
-create table public.expenses (
+create table if not exists public.expenses (
   id uuid primary key default gen_random_uuid(),
   spent_on date not null,
   label text not null check (char_length(trim(label)) > 0),
@@ -55,9 +44,9 @@ create table public.expenses (
   created_at timestamptz not null default now()
 );
 
-create index expenses_spent_on_idx on public.expenses (spent_on desc);
-create index expenses_category_idx on public.expenses (category);
-create unique index expenses_recurring_charge_month_uidx
+create index if not exists expenses_spent_on_idx on public.expenses (spent_on desc);
+create index if not exists expenses_category_idx on public.expenses (category);
+create unique index if not exists expenses_recurring_charge_month_uidx
   on public.expenses (recurring_charge_id, ((date_trunc('month', spent_on::timestamp))::date))
   where recurring_charge_id is not null;
 
@@ -67,25 +56,48 @@ alter table public.expenses enable row level security;
 revoke all on table public.recurring_charges from anon, authenticated;
 revoke all on table public.expenses from anon, authenticated;
 
--- Bucket privé justificatifs (pas de policy anon/authenticated sur storage.objects)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'justificatifs',
   'justificatifs',
   false,
   10485760,
-  array[
-    'application/pdf',
-    'image/jpeg',
-    'image/png',
-    'image/heic',
-    'image/heif'
-  ]::text[]
+  array['application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'image/heif']::text[]
 )
 on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
+
+-- Échéance charge fixe : mensuelle tout mois ; trimestrielle (Δ mois % 3) ; annuelle (Δ % 12)
+create or replace function public.is_recurring_charge_due_month(
+  p_frequency public.recurring_charge_frequency,
+  p_start_date date,
+  p_month date
+)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  with bounds as (
+    select
+      date_trunc('month', p_month::timestamp)::date as v_month,
+      date_trunc('month', p_start_date::timestamp)::date as v_start
+  )
+  select case
+    when p_frequency = 'mensuelle'::public.recurring_charge_frequency then true
+    else mod(
+      (extract(year from bounds.v_month)::int * 12 + extract(month from bounds.v_month)::int)
+      - (extract(year from bounds.v_start)::int * 12 + extract(month from bounds.v_start)::int),
+      case p_frequency
+        when 'trimestrielle'::public.recurring_charge_frequency then 3
+        when 'annuelle'::public.recurring_charge_frequency then 12
+      end
+    ) = 0
+  end
+  from bounds;
+$$;
 
 create or replace function public.pointer_recurring_charge(p_charge_id uuid, p_month date)
 returns uuid
@@ -114,6 +126,10 @@ begin
     raise exception 'MOIS_APRES_FIN';
   end if;
 
+  if not public.is_recurring_charge_due_month(c.frequency, c.start_date, p_month) then
+    raise exception 'MOIS_HORS_ECHEANCE';
+  end if;
+
   v_spent := make_date(
     extract(year from v_month)::int,
     extract(month from v_month)::int,
@@ -130,23 +146,9 @@ begin
   end if;
 
   insert into public.expenses (
-    spent_on,
-    label,
-    category,
-    amount_cents,
-    supplier,
-    payment_method,
-    recurring_charge_id,
-    note
+    spent_on, label, category, amount_cents, supplier, payment_method, recurring_charge_id, note
   ) values (
-    v_spent,
-    c.label,
-    c.category,
-    c.amount_cents,
-  '',
-    'prelevement',
-    p_charge_id,
-    'Charge fixe pointée'
+    v_spent, c.label, c.category, c.amount_cents, '', 'prelevement', p_charge_id, 'Charge fixe pointée'
   )
   returning id into eid;
 

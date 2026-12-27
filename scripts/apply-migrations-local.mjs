@@ -90,6 +90,11 @@ try {
       sql = sql.replace(/^\\set ON_ERROR_STOP on\s*/m, "");
       await client.query(sql);
     }
+
+    if (name === "050_expenses_charges.sql") {
+      console.log(">>> replay (idempotence)", name);
+      await client.query(readMigration(name));
+    }
   }
 
   console.log("Migrations + sql_tests OK.");
