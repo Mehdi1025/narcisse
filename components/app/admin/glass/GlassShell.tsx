@@ -27,6 +27,7 @@ const VIEWS: Item[] = [
   { id: "overview", label: "Vue d'ensemble", short: "Accueil", icon: LayoutDashboard, description: "Ce qui se passe aujourd'hui et ce qui attend votre décision.", hint: "Chercher une cliente, une vue, une action…" },
   { id: "agenda", label: "Agenda", short: "Agenda", icon: CalendarDays, description: "Le planning de l'équipe, jour par jour.", hint: "Qui est libre demain après-midi ?" },
   { id: "reservations", label: "Réservations", short: "Résa.", icon: ClipboardList, description: "Toutes les réservations, en ligne et au comptoir.", hint: "Retrouver la réservation d'une cliente…" },
+  { id: "clients", label: "Clientes", short: "CRM", icon: UserRound, description: "Fiches clientes, fusion et export.", hint: "Retrouver une cliente par e-mail…" },
   { id: "tasks", label: "Tâches", short: "Tâches", icon: ListChecks, description: "Publier, attribuer et valider les tâches internes.", hint: "Quelles tâches sont à valider ?" },
   { id: "team", label: "Prestataires", short: "Équipe", icon: Users, description: "Prestataires, habilitations et indisponibilités.", hint: "Qui peut réaliser un browlift ?" },
   { id: "notifications", label: "Notifications", short: "Alertes", icon: Bell, description: "Demandes et alertes venant de l'équipe.", hint: "Quoi de neuf dans l'équipe ?" },

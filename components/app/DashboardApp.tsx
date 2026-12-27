@@ -12,6 +12,7 @@ import AdminBoutique from "./admin/Boutique";
 import AdminWorkshops from "./admin/Workshops";
 import Soon from "./Soon";
 import AdminSettings from "./admin/Settings";
+import AdminClients from "./admin/Clients";
 import Notifications from "./Notifications";
 
 function readHash(): { view: ViewId } {
@@ -63,6 +64,7 @@ export default function DashboardApp() {
             {view === "overview" && <Overview go={go} />}
             {view === "agenda" && <AdminAgenda />}
             {view === "reservations" && <Reservations />}
+            {view === "clients" && <AdminClients />}
             {view === "tasks" && <AdminTasks />}
             {view === "team" && <Team />}
             {view === "boutique" && <AdminBoutique />}

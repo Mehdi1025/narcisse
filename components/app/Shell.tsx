@@ -8,7 +8,7 @@ import LogoutButton from "./LogoutButton";
 import { Avatar, Icon, cx } from "./ui";
 
 export type ViewId =
-  | "overview" | "agenda" | "reservations" | "tasks" | "team" | "boutique" | "events" | "finances" | "settings"
+  | "overview" | "agenda" | "reservations" | "clients" | "tasks" | "team" | "boutique" | "events" | "finances" | "settings"
   | "today" | "week" | "off" | "notifications";
 
 type NavItem = { id: ViewId; label: string; icon: string; soon?: boolean; mobile?: boolean };
@@ -18,6 +18,7 @@ export const NAV: Record<"admin" | "prestataire", NavItem[]> = {
     { id: "overview", label: "Vue d'ensemble", icon: "home", mobile: true },
     { id: "agenda", label: "Agenda", icon: "calendar", mobile: true },
     { id: "reservations", label: "Réservations", icon: "list", mobile: true },
+    { id: "clients", label: "Clientes", icon: "team" },
     { id: "tasks", label: "Tâches", icon: "tasks", mobile: true },
     { id: "team", label: "Prestataires", icon: "team", mobile: true },
     { id: "notifications", label: "Notifications", icon: "bell" },
