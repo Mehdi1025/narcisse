@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { decideUnavailability } from "@/lib/app/unavailabilitiesApi";
+import { patchWorker } from "@/lib/app/workersApi";
 import { useStore, useToast } from "@/lib/app/store";
 import { fmtH, fmtShort, fmtTime, impactedBy, occupancy, startOfDay } from "@/lib/app/rules";
 import { SKILLS } from "@/lib/app/seed";
@@ -10,7 +12,7 @@ const DAYS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 type DbWorker = { id: string; name: string; boutique: boolean };
 
 export default function Team() {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, refreshCatalog, refreshUnavailabilities, refreshReservations } = useStore();
   const toast = useToast();
   const [dbWorkers, setDbWorkers] = useState<DbWorker[]>([]);
   const [boutiqueBusy, setBoutiqueBusy] = useState<string | null>(null);
@@ -115,7 +117,27 @@ export default function Team() {
                   return (
                     <button
                       key={s.id}
-                      onClick={() => { dispatch({ type: "toggleService", workerId: w.id, serviceId: s.id }); toast(`${s.name} ${on ? "retiré" : "ajouté"} pour ${w.name}`); }}
+                      onClick={() => {
+                        const next = on
+                          ? w.services.filter((x) => x !== s.id)
+                          : [...w.services, s.id];
+                        void (async () => {
+                          try {
+                            const r = await patchWorker({ id: w.id, service_ids: next });
+                            await refreshCatalog();
+                            if (r.futureAppointmentsCount && r.futureAppointmentsCount > 0) {
+                              toast(
+                                `${s.name} retiré pour ${w.name} — ${r.futureAppointmentsCount} RDV confirmé(s) à réaffecter.`,
+                                "warn",
+                              );
+                            } else {
+                              toast(`${s.name} ${on ? "retiré" : "ajouté"} pour ${w.name}`);
+                            }
+                          } catch (e) {
+                            toast(e instanceof Error ? e.message : "Erreur", "warn");
+                          }
+                        })();
+                      }}
                       className={cx("inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[12.5px] transition-colors", on ? "border-encre bg-encre text-ivoire" : "border-encre/15 text-encre/60 hover:border-encre/40")}
                       aria-pressed={on}
                     >
@@ -178,8 +200,44 @@ export default function Team() {
                   </div>
                   {u.status === "en_attente" ? (
                     <div className="flex gap-2">
-                      <Button size="sm" onClick={() => { dispatch({ type: "decideOff", id: u.id, approve: true }); toast("Indisponibilité validée"); }}>Valider</Button>
-                      <Button size="sm" variant="ghost" onClick={() => { dispatch({ type: "decideOff", id: u.id, approve: false }); toast("Indisponibilité refusée", "warn"); }}>Refuser</Button>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          void (async () => {
+                            try {
+                              const r = await decideUnavailability(u.id, true);
+                              await refreshUnavailabilities();
+                              await refreshReservations();
+                              toast(
+                                r.impactedReservationIds?.length
+                                  ? `Validée — ${r.impactedReservationIds.length} RDV repassés en file d'affectation`
+                                  : "Indisponibilité validée",
+                              );
+                            } catch (e) {
+                              toast(e instanceof Error ? e.message : "Erreur", "warn");
+                            }
+                          })();
+                        }}
+                      >
+                        Valider
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          void (async () => {
+                            try {
+                              await decideUnavailability(u.id, false);
+                              await refreshUnavailabilities();
+                              toast("Indisponibilité refusée", "warn");
+                            } catch (e) {
+                              toast(e instanceof Error ? e.message : "Erreur", "warn");
+                            }
+                          })();
+                        }}
+                      >
+                        Refuser
+                      </Button>
                     </div>
                   ) : (
                     <span className={cx("rounded-full px-3 py-1 text-[12px]", u.status === "validee" ? "bg-sauge/20 text-sauge-fonce" : "bg-encre/[0.05] text-encre/50")}>

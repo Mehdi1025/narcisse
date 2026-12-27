@@ -1,4 +1,5 @@
 // Règles métier (fonctions pures, réutilisables côté serveur plus tard).
+import { parisParts, parisWallToUtc } from "@/lib/time/paris";
 import type { AppState, Reservation, Service, Task, Worker, WorkerId } from "./types";
 
 /** Temps tampon entre deux rendez-vous (minutes) — hypothèse à valider. */
@@ -20,11 +21,16 @@ export function isQualified(worker: Worker, service: Service): Check {
 
 /** Horaires de travail (jours et heures). */
 export function isWithinHours(worker: Worker, start: Date, end: Date): Check {
-  const day = start.getDay(); // 0 = dimanche
-  if (!worker.days.includes(day)) return { ok: false, reason: `${worker.name} ne travaille pas ce jour-là` };
-  const h0 = start.getHours() + start.getMinutes() / 60;
-  const h1 = end.getHours() + end.getMinutes() / 60 + (end.getDate() !== start.getDate() ? 24 : 0);
-  if (h0 < worker.hours.start || h1 > worker.hours.end) return { ok: false, reason: `Hors des horaires de ${worker.name} (${fmtH(worker.hours.start)}–${fmtH(worker.hours.end)})` };
+  const sp = parisParts(start);
+  const ep = parisParts(end);
+  if (sp.dow === 0 || !worker.days.includes(sp.dow)) {
+    return { ok: false, reason: `${worker.name} ne travaille pas ce jour-là` };
+  }
+  const h0 = sp.hour + sp.minute / 60;
+  const h1 = ep.hour + ep.minute / 60 + (ep.ymd !== sp.ymd ? 24 : 0);
+  if (h0 < worker.hours.start || h1 > worker.hours.end) {
+    return { ok: false, reason: `Hors des horaires de ${worker.name} (${fmtH(worker.hours.start)}–${fmtH(worker.hours.end)})` };
+  }
   return { ok: true };
 }
 
@@ -78,9 +84,9 @@ export function occupancy(s: AppState, workerId: WorkerId, from: Date, days: num
   if (!w) return 0;
   let open = 0;
   for (let i = 0; i < days; i++) {
-    const d = new Date(from);
-    d.setDate(d.getDate() + i);
-    if (w.days.includes(d.getDay())) open += (w.hours.end - w.hours.start) * 60;
+    const d = new Date(from.getTime() + i * 86400_000);
+    const dow = parisParts(d).dow;
+    if (w.days.includes(dow)) open += (w.hours.end - w.hours.start) * 60;
   }
   const to = new Date(from);
   to.setDate(to.getDate() + days);
@@ -92,13 +98,14 @@ export function occupancy(s: AppState, workerId: WorkerId, from: Date, days: num
 
 // ─── Formats
 export const fmtH = (h: number) => `${Math.floor(h)}h${h % 1 ? String(Math.round((h % 1) * 60)).padStart(2, "0") : ""}`;
-export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-export const fmtDay = (iso: string | Date) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-export const fmtShort = (iso: string | Date) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
-export const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-export const startOfDay = (d: Date) => {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-};
+const PARIS_TZ = { timeZone: "Europe/Paris" as const };
+
+export const fmtTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", ...PARIS_TZ });
+export const fmtDay = (iso: string | Date) =>
+  new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", ...PARIS_TZ });
+export const fmtShort = (iso: string | Date) =>
+  new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", ...PARIS_TZ });
+export const sameDay = (a: Date, b: Date) => parisParts(a).ymd === parisParts(b).ymd;
+export const startOfDay = (d: Date) => parisWallToUtc(parisParts(d).ymd, 0, 0);
 export const addMin = (iso: string | Date, m: number) => new Date(new Date(iso).getTime() + m * 60000).toISOString();

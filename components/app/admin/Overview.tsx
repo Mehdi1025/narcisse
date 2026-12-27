@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { decideUnavailability } from "@/lib/app/unavailabilitiesApi";
 import { useStore, useToast } from "@/lib/app/store";
 import { clientOf, fmtShort, fmtTime, impactedBy, occupancy, sameDay, serviceOf, startOfDay, workerName } from "@/lib/app/rules";
 import { Count, Ring, StackChart } from "./glass/charts";
@@ -11,7 +12,7 @@ import { Avatar, Button, Card, Empty, Icon, Meter, POLE, Stat, WORKER_TONE } fro
 const POLE_HEX = { physique: "#D9B8AE", mentale: "#4F6788", sociale: "#7E8F80" } as const;
 
 export default function Overview({ go }: { go: (v: ViewId) => void }) {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, refreshUnavailabilities, refreshReservations } = useStore();
   const toast = useToast();
   const now = useNow();
   const [sel, setSel] = useState<Reservation | null>(null);
@@ -209,8 +210,44 @@ export default function Overview({ go }: { go: (v: ViewId) => void }) {
                         {u.reason} · {imp ? `${imp} rendez-vous à réaffecter si validée` : "aucun rendez-vous impacté"}
                       </p>
                       <div className="mt-3 flex gap-2">
-                        <Button size="sm" onClick={() => { dispatch({ type: "decideOff", id: u.id, approve: true }); toast("Indisponibilité validée"); }}>Valider</Button>
-                        <Button size="sm" variant="ghost" onClick={() => { dispatch({ type: "decideOff", id: u.id, approve: false }); toast("Indisponibilité refusée", "warn"); }}>Refuser</Button>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            void (async () => {
+                              try {
+                                const r = await decideUnavailability(u.id, true);
+                                await refreshUnavailabilities();
+                                await refreshReservations();
+                                toast(
+                                  r.impactedReservationIds?.length
+                                    ? `Validée — ${r.impactedReservationIds.length} RDV repassés en file d'affectation`
+                                    : "Indisponibilité validée",
+                                );
+                              } catch (e) {
+                                toast(e instanceof Error ? e.message : "Erreur", "warn");
+                              }
+                            })();
+                          }}
+                        >
+                          Valider
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            void (async () => {
+                              try {
+                                await decideUnavailability(u.id, false);
+                                await refreshUnavailabilities();
+                                toast("Indisponibilité refusée", "warn");
+                              } catch (e) {
+                                toast(e instanceof Error ? e.message : "Erreur", "warn");
+                              }
+                            })();
+                          }}
+                        >
+                          Refuser
+                        </Button>
                       </div>
                     </li>
                   );

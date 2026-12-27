@@ -2,10 +2,11 @@ import type { WorkerId } from "@/lib/app/types";
 import { canAssign } from "@/lib/app/rules";
 import type { AppState } from "@/lib/app/types";
 import type { buildSalonAppState } from "@/lib/salon/mapDbToAppState";
+import { SLOT_STEP_MIN } from "@/lib/salon/constants";
+import { isSalonStartSlotBookable } from "@/lib/salon/slotPolicy";
+import { parisParts, parisWallToUtc } from "@/lib/time/paris";
 
-const STEP_MIN = 15;
-
-/** Créneaux de début possibles pour une prestation un jour donné (Europe/Paris, interprétation via Date locale serveur). */
+/** Créneaux de début possibles pour une prestation un jour donné (Europe/Paris). */
 export function computeSalonSlots(
   state: ReturnType<typeof buildSalonAppState>,
   serviceId: string,
@@ -21,9 +22,8 @@ export function computeSalonSlots(
 
   if (workers.length === 0) return [];
 
-  const [y, m, d] = dateYmd.split("-").map(Number);
   const slots = new Set<string>();
-  const now = Date.now();
+  const now = new Date();
 
   for (const w of workers) {
     const startH = Math.floor(w.hours.start);
@@ -31,14 +31,15 @@ export function computeSalonSlots(
     const endH = Math.floor(w.hours.end);
     const endM = Math.round((w.hours.end % 1) * 60);
 
-    let cursor = new Date(y, m - 1, d, startH, startM, 0, 0);
-    const dayEnd = new Date(y, m - 1, d, endH, endM, 0, 0);
+    let cursor = parisWallToUtc(dateYmd, startH, startM);
+    const dayEnd = parisWallToUtc(dateYmd, endH, endM);
 
     while (cursor.getTime() + svc.duration * 60000 <= dayEnd.getTime()) {
-      if (cursor.getDay() !== 0 && w.days.includes(cursor.getDay())) {
+      const parts = parisParts(cursor);
+      if (parts.dow !== 0 && w.days.includes(parts.dow)) {
         const startIso = cursor.toISOString();
         const endIso = new Date(cursor.getTime() + svc.duration * 60000).toISOString();
-        if (cursor.getTime() >= now - 60_000) {
+        if (isSalonStartSlotBookable(cursor, now)) {
           const check = canAssign({ ...state, clients: [], version: 0, tasks: [], notifications: [], log: [] } as AppState, w.id, {
             id: "draft",
             serviceId,
@@ -48,7 +49,7 @@ export function computeSalonSlots(
           if (check.ok) slots.add(startIso);
         }
       }
-      cursor = new Date(cursor.getTime() + STEP_MIN * 60000);
+      cursor = new Date(cursor.getTime() + SLOT_STEP_MIN * 60000);
     }
   }
 

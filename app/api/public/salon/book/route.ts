@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sendSalonConfirmationEmail } from "@/lib/email/sendSalonConfirmation";
+import { mapSalonRpcError } from "@/lib/salon/mapSalonRpcError";
 import { enforceRateLimit } from "@/lib/rateLimit/check";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { WorkerId } from "@/lib/app/types";
@@ -52,9 +53,12 @@ export async function POST(request: Request) {
     p_source: "en_ligne",
   });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    const mapped = mapSalonRpcError(error);
+    return NextResponse.json({ error: mapped.message }, { status: mapped.status });
+  }
 
-  const row = data as { id?: string } | null;
+  const row = data as { id?: string; worker_id?: string | null; start_at?: string } | null;
   if (row?.id) {
     try {
       await sendSalonConfirmationEmail(row.id);
@@ -63,5 +67,15 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ reservation: data });
+  let workerFirstName: string | null = null;
+  if (row?.worker_id) {
+    const { data: w } = await db.from("workers").select("name").eq("id", row.worker_id).maybeSingle();
+    workerFirstName = w?.name?.split(/\s+/)[0] ?? null;
+  }
+
+  return NextResponse.json({
+    reservation: data,
+    workerFirstName,
+    startAt: row?.start_at ?? startAt,
+  });
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { computeSalonSlots } from "@/lib/salon/computeSlots";
 import { loadSalonContext } from "@/lib/salon/loadSalonContext";
+import { parisDayBoundsUtc } from "@/lib/time/paris";
 import type { WorkerId } from "@/lib/app/types";
 
 export async function GET(request: Request) {
@@ -16,12 +17,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "preference invalide" }, { status: 400 });
   }
 
-  const day = new Date(`${date}T12:00:00`);
-  const from = new Date(day);
-  from.setHours(0, 0, 0, 0);
-  const to = new Date(day);
-  to.setHours(23, 59, 59, 999);
-
+  const { from, to } = parisDayBoundsUtc(date);
   const { state } = await loadSalonContext({ from: from.toISOString(), to: to.toISOString() });
   const slots = computeSalonSlots(state, serviceId, date, pref ?? null);
 

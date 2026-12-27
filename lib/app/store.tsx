@@ -2,13 +2,14 @@
 // Tâches / indispos : démo locale. Réservations salon : API `/api/reservations`.
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { fetchSalonCatalog } from "./catalogApi";
+import { fetchUnavailabilities } from "./unavailabilitiesApi";
 import {
   apiAssignReservation,
   apiCreateReservation,
   apiPatchReservationStatus,
   fetchReservations,
 } from "./reservationsApi";
-import { canTake, fmtShort, impactedBy, serviceOf, workerName } from "./rules";
+import { canTake, workerName } from "./rules";
 import { createSeed, STATE_VERSION } from "./seed";
 import type { AppState, Client, Priority, Profile, Reservation, Service, Task, Worker, WorkerId } from "./types";
 
@@ -34,9 +35,7 @@ export type Action =
   | { type: "decideTask"; id: string; approve: boolean }
   | { type: "assignTask"; id: string; workerId: WorkerId }
   | { type: "setTaskStatus"; id: string; status: Task["status"]; by: Profile }
-  | { type: "requestOff"; workerId: WorkerId; start: string; end: string; reason: string }
-  | { type: "decideOff"; id: string; approve: boolean }
-  | { type: "toggleService"; workerId: WorkerId; serviceId: string }
+  | { type: "mergeUnavailabilities"; unavailabilities: AppState["unavailabilities"] }
   | { type: "toggleSkill"; workerId: WorkerId; skill: string }
   | { type: "incident"; by: WorkerId; text: string }
   | { type: "readAll"; to: Profile }
@@ -107,32 +106,20 @@ function reducer(s: AppState, a: Action): AppState {
       const label = { en_cours: back ? "renvoyée à reprendre" : "démarrée", terminee: "terminée", validee: "validée", disponible: "remise en disponible", demandee: "demandée", attribuee: "attribuée" }[a.status];
       return log(n, a.by, `« ${t.title} » ${label}.`);
     }
-    case "requestOff": {
-      const u = { id: uid("u"), workerId: a.workerId, start: a.start, end: a.end, reason: a.reason, status: "en_attente" as const };
-      const imp = impactedBy(s, a.workerId, a.start, a.end).length;
-      let n: AppState = { ...s, unavailabilities: [u, ...s.unavailabilities] };
-      n = notify(n, "admin", `${workerName(s, a.workerId)} déclare une indisponibilité (${fmtShort(a.start)})${imp ? ` — ${imp} rendez-vous impacté(s)` : ""}.`);
-      return log(n, a.workerId, `Indisponibilité déclarée par ${workerName(s, a.workerId)}.`);
-    }
-    case "decideOff": {
-      const u = s.unavailabilities.find((x) => x.id === a.id);
-      if (!u) return s;
-      let n: AppState = { ...s, unavailabilities: s.unavailabilities.map((x) => (x.id === a.id ? { ...x, status: a.approve ? "validee" : "refusee" } : x)) };
-      // Réaffectation des RDV : synchronisée via API dans dispatch (decideOff).
-      n = notify(n, u.workerId, `Indisponibilité du ${fmtShort(u.start)} ${a.approve ? "validée" : "refusée"}.`);
-      return log(n, "admin", `Indisponibilité de ${workerName(s, u.workerId)} ${a.approve ? "validée" : "refusée"}.`);
-    }
-    case "toggleService":
+    case "mergeUnavailabilities":
+      return { ...s, unavailabilities: a.unavailabilities };
     case "toggleSkill": {
-      const field = a.type === "toggleService" ? "services" : "skills";
-      const value = a.type === "toggleService" ? a.serviceId : a.skill;
+      const value = a.skill;
       const n: AppState = {
         ...s,
-        workers: s.workers.map((w) => (w.id === a.workerId ? { ...w, [field]: w[field].includes(value) ? w[field].filter((x) => x !== value) : [...w[field], value] } : w)),
+        workers: s.workers.map((w) =>
+          w.id === a.workerId
+            ? { ...w, skills: w.skills.includes(value) ? w.skills.filter((x) => x !== value) : [...w.skills, value] }
+            : w,
+        ),
       };
-      const label = a.type === "toggleService" ? serviceOf(s, value)?.name : value;
       const w = n.workers.find((x) => x.id === a.workerId)!;
-      return log(n, "admin", `${label} ${w[field].includes(value) ? "ajouté(e) à" : "retiré(e) de"} ${w.name}.`);
+      return log(n, "admin", `${value} ${w.skills.includes(value) ? "ajouté(e) à" : "retiré(e) de"} ${w.name}.`);
     }
     case "incident": {
       const n = notify(s, "admin", `Incident signalé par ${workerName(s, a.by)} : ${a.text}`);
@@ -172,6 +159,7 @@ type Ctx = {
   dispatch: (a: Action) => void | Promise<void>;
   refreshReservations: () => Promise<void>;
   refreshCatalog: () => Promise<void>;
+  refreshUnavailabilities: () => Promise<void>;
 };
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -194,6 +182,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [applyReservations]);
 
+  const refreshUnavailabilities = useCallback(async () => {
+    try {
+      const unavailabilities = await fetchUnavailabilities();
+      skipSave.current = true;
+      dispatchRaw({ type: "mergeUnavailabilities", unavailabilities });
+    } catch (e) {
+      console.error("unavailabilities_sync", e instanceof Error ? e.message : e);
+    }
+  }, []);
+
   const refreshCatalog = useCallback(async () => {
     try {
       const { workers, services } = await fetchSalonCatalog();
@@ -205,8 +203,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void Promise.all([refreshReservations(), refreshCatalog()]);
-  }, [refreshReservations, refreshCatalog]);
+    void Promise.all([refreshReservations(), refreshCatalog(), refreshUnavailabilities()]);
+  }, [refreshReservations, refreshCatalog, refreshUnavailabilities]);
 
   useEffect(() => {
     if (skipSave.current) {
@@ -258,20 +256,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               await apiPatchReservationStatus(a.id, a.status);
               await refreshReservations();
               return;
-            case "decideOff": {
-              const s = stateRef.current;
-              const u = s.unavailabilities.find((x) => x.id === a.id);
-              const impacted = a.approve && u ? impactedBy(s, u.workerId, u.start, u.end) : [];
-              dispatchRaw(a);
-              if (impacted.length && u) {
-                const note = `Réaffectation suite à l'indisponibilité de ${workerName(s, u.workerId)}`;
-                for (const r of impacted) {
-                  await apiPatchReservationStatus(r.id, "a_affecter", note);
-                }
-                await refreshReservations();
-              }
-              return;
-            }
             default:
               dispatchRaw(a);
           }
@@ -284,8 +268,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         a.type === "createReservation" ||
         a.type === "assign" ||
         a.type === "cancelReservation" ||
-        a.type === "setReservationStatus" ||
-        a.type === "decideOff"
+        a.type === "setReservationStatus"
       ) {
         return sync();
       }
@@ -295,8 +278,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ state, dispatch, refreshReservations, refreshCatalog }),
-    [state, dispatch, refreshReservations, refreshCatalog],
+    () => ({ state, dispatch, refreshReservations, refreshCatalog, refreshUnavailabilities }),
+    [state, dispatch, refreshReservations, refreshCatalog, refreshUnavailabilities],
   );
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

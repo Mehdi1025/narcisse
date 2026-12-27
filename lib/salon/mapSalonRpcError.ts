@@ -1,0 +1,20 @@
+const MESSAGES: Record<string, { status: number; message: string }> = {
+  CRENEAU_PASSE: { status: 400, message: "Ce créneau est déjà passé ou trop proche. Choisissez une autre heure." },
+  CRENEAU_TROP_LOIN: { status: 400, message: "Les réservations en ligne sont limitées aux 90 prochains jours." },
+  CRENEAU_INVALIDE: { status: 400, message: "L'heure choisie n'est pas un créneau valide (pas de 15 minutes)." },
+  CRENEAU_INDISPONIBLE: { status: 409, message: "Ce créneau vient d'être pris — choisissez-en un autre." },
+};
+
+const GENERIC = { status: 400, message: "Réservation impossible pour ce créneau. Réessayez ou contactez le salon." };
+
+/** Traduit un message d'exception RPC salon (détection par code métier uniquement). */
+export function mapSalonRpcError(error: { message?: string }): { status: number; message: string } {
+  const msg = error.message?.trim() ?? "";
+  for (const code of Object.keys(MESSAGES)) {
+    if (msg === code || msg.includes(code)) return MESSAGES[code]!;
+  }
+  if (msg.includes("Nom invalide") || msg.includes("Téléphone") || msg.includes("E-mail")) {
+    return { status: 400, message: msg };
+  }
+  return GENERIC;
+}

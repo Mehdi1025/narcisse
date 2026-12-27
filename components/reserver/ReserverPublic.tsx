@@ -5,6 +5,7 @@ import Link from "next/link";
 import { legalLinks } from "@/content/legal";
 import { fetchPublicSalonWorkers, type PublicWorkerOption } from "@/lib/app/catalogApi";
 import type { WorkerId } from "@/lib/app/types";
+import { fmtDay, fmtTime } from "@/lib/app/rules";
 import { salonCancellationShort } from "@/lib/salon/cancellationNotice";
 import Header from "@/components/sections/Header";
 import Footer from "@/components/sections/Footer";
@@ -29,6 +30,7 @@ export default function ReserverPublic() {
   const [form, setForm] = useState({ full_name: "", phone: "", email: "" });
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [doneSummary, setDoneSummary] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
@@ -81,7 +83,24 @@ export default function ReserverPublic() {
         }),
       });
       const json = await res.json();
+      if (res.status === 409) {
+        setErr(json.error ?? "Ce créneau vient d'être pris, choisissez-en un autre");
+        await loadSlots();
+        return;
+      }
       if (!res.ok) throw new Error(json.error ?? "Réservation impossible");
+      const first =
+        typeof json.workerFirstName === "string"
+          ? json.workerFirstName
+          : typeof json.workerName === "string"
+            ? json.workerName.split(" ")[0]
+            : null;
+      const when = startAt ? `${fmtDay(startAt)} à ${fmtTime(startAt)}` : "";
+      setDoneSummary(
+        first && when
+          ? `Votre rendez-vous est confirmé avec ${first} le ${when} (heure de Paris).`
+          : "Votre rendez-vous est confirmé.",
+      );
       setDone(true);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Erreur");
@@ -106,9 +125,8 @@ export default function ReserverPublic() {
           {done ? (
             <div className="mt-10 rounded-3xl border border-sauge/30 bg-ivoire/50 p-8">
               <h2 className="font-serif text-[24px]">Merci</h2>
-              <p className="mt-3 text-[15px] text-gris/85">
-                Votre demande est enregistrée. Consultez votre boîte mail ; notre équipe vous confirmera le rendez-vous si une affectation était encore nécessaire.
-              </p>
+              <p className="mt-3 text-[15px] text-gris/85">{doneSummary}</p>
+              <p className="mt-2 text-[14px] text-gris/75">Un e-mail de confirmation vous a été envoyé si votre adresse est valide.</p>
               <p className="mt-4 text-[13px] text-gris/70">{salonCancellationShort()}</p>
               <Link href="/reserver/annuler" className="mt-2 inline-block text-[13px] text-bordeaux underline-offset-2 hover:underline">
                 Modifier ou annuler

@@ -13,7 +13,8 @@
     "seed:users": "node scripts/seed-dev-users.mjs",
     "staff:create": "node scripts/create-staff-user.mjs",
     "passwords:demo": "node scripts/set-demo-passwords.mjs",
-    "seed:products": "node scripts/seed-products.mjs"
+    "seed:products": "node scripts/seed-products.mjs",
+    "db:apply-042": "node scripts/apply-042-database.mjs"
   },
   "dependencies": {
     "@gsap/react": "2.1.2",
@@ -34,6 +35,7 @@
     "@types/node": "22.20.5",
     "@types/react": "19.3.1",
     "@types/react-dom": "19.3.0",
+    "pg": "^8.23.1",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vitest": "^3.2.4"

@@ -1,0 +1,26 @@
+042 SALON — methode recommandee (PC, une commande)
+==================================================
+Dans .env.local : DATABASE_URL (URI Postgres directe, port 5432)
+Puis : npm run db:apply-042
+
+042 SALON — SUPABASE SQL EDITOR (navigateur seulement)
+====================================================
+
+Ordre :
+  1) 042_01_ddl.sql
+  2) 042_02_salon_normalize_phone.sql
+  3) 042_04_salon_pick_auto_worker.sql
+  4) 042_03_05_06_07_SUPABASE_ONE_RUN.sql   ← UNE SEULE FOIS (toutes les grosses fonctions)
+  5) 042_08_unavailabilities_policies.sql
+  6) 042_09_list_salon_reminder.sql
+  7) 042_10_grants.sql
+  8) 042_11_verif.sql
+
+Chaque fichier : ouvrir sur le PC, Ctrl+A, copier, coller dans SQL Editor, Run.
+
+Ne pas utiliser 042_salon_hardening.sql dans l editeur.
+
+Avant 01 : extension btree_gist activee (Database → Extensions).
+
+Fichiers *_PASTE_SUPABASE.sql : option si tu preferes etape par etape (03 puis 05 puis 06 puis 07).
+Le fichier ONE_RUN evite 4 copies et corrige l ancien bug $paste03$$ en fin.

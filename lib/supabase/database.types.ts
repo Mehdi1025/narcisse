@@ -153,6 +153,7 @@ export type SalonReservationTableRow = {
   note: string | null;
   confirmation_email_sent_at: string | null;
   reminder_email_sent_at: string | null;
+  cancellation_email_sent_at: string | null;
   created_at: string;
 };
 
@@ -165,6 +166,26 @@ export type SalonWorkerTableRow = {
   hours_end: number;
   service_ids: string[];
   skills: string[];
+};
+
+export type UnavailabilityStatus = "en_attente" | "validee" | "refusee";
+
+export type UnavailabilityTableRow = {
+  id: string;
+  worker_id: string;
+  start_at: string;
+  end_at: string;
+  reason: string;
+  status: UnavailabilityStatus;
+  created_at: string;
+};
+
+export type NotificationTableRow = {
+  id: string;
+  recipient: AppRole;
+  body: string;
+  at: string;
+  read: boolean;
 };
 
 export type Database = {
@@ -190,12 +211,29 @@ export type Database = {
       };
       reservations: {
         Row: SalonReservationTableRow;
-        Insert: Omit<SalonReservationTableRow, "id" | "created_at" | "confirmation_email_sent_at"> & {
+        Insert: Omit<
+          SalonReservationTableRow,
+          "id" | "created_at" | "confirmation_email_sent_at" | "reminder_email_sent_at" | "cancellation_email_sent_at"
+        > & {
           id?: string;
           confirmation_email_sent_at?: string | null;
+          reminder_email_sent_at?: string | null;
+          cancellation_email_sent_at?: string | null;
           created_at?: string;
         };
         Update: Partial<SalonReservationTableRow>;
+        Relationships: [];
+      };
+      unavailabilities: {
+        Row: UnavailabilityTableRow;
+        Insert: Omit<UnavailabilityTableRow, "id" | "created_at"> & { id?: string; created_at?: string };
+        Update: Partial<UnavailabilityTableRow>;
+        Relationships: [];
+      };
+      notifications: {
+        Row: NotificationTableRow;
+        Insert: Omit<NotificationTableRow, "id" | "at" | "read"> & { id?: string; at?: string; read?: boolean };
+        Update: Partial<NotificationTableRow>;
         Relationships: [];
       };
       workshops: {
@@ -450,6 +488,10 @@ export type Database = {
       };
       assign_salon_reservation: {
         Args: { p_reservation_id: string; p_worker_id: string };
+        Returns: Record<string, unknown>;
+      };
+      transition_salon_reservation: {
+        Args: { p_id: string; p_status: string; p_note?: string | null };
         Returns: Record<string, unknown>;
       };
       list_salon_reminder_reservation_ids: {

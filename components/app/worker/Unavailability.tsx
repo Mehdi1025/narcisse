@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
+import { requestUnavailability } from "@/lib/app/unavailabilitiesApi";
 import { useStore, useToast } from "@/lib/app/store";
+import { parisWallToUtc } from "@/lib/time/paris";
 import { clientOf, fmtShort, fmtTime, impactedBy } from "@/lib/app/rules";
 import type { WorkerId } from "@/lib/app/types";
 import { Button, Card, Empty, Field, cx } from "../ui";
@@ -8,7 +10,7 @@ import { Button, Card, Empty, Field, cx } from "../ui";
 const REASONS = ["Congé", "Formation", "Rendez-vous personnel", "Autre"];
 
 export default function Unavailability({ me }: { me: WorkerId }) {
-  const { state, dispatch } = useStore();
+  const { state, refreshUnavailabilities } = useStore();
   const toast = useToast();
   const d = new Date();
   d.setDate(d.getDate() + 2);
@@ -17,8 +19,10 @@ export default function Unavailability({ me }: { me: WorkerId }) {
   const [to, setTo] = useState("18:00");
   const [reason, setReason] = useState(REASONS[0]);
 
-  const start = new Date(`${date}T${from}:00`);
-  const end = new Date(`${date}T${to}:00`);
+  const [fh, fm] = from.split(":").map(Number);
+  const [th, tm] = to.split(":").map(Number);
+  const start = parisWallToUtc(date, fh, fm);
+  const end = parisWallToUtc(date, th, tm);
   const valid = !Number.isNaN(start.getTime()) && end > start;
   const impact = valid ? impactedBy(state, me, start.toISOString(), end.toISOString()) : [];
   const mine = state.unavailabilities.filter((u) => u.workerId === me);
@@ -31,8 +35,19 @@ export default function Unavailability({ me }: { me: WorkerId }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!valid) return;
-            dispatch({ type: "requestOff", workerId: me, start: start.toISOString(), end: end.toISOString(), reason });
-            toast("Demande envoyée à l'administratrice");
+            void (async () => {
+              try {
+                await requestUnavailability({
+                  start_at: start.toISOString(),
+                  end_at: end.toISOString(),
+                  reason,
+                });
+                await refreshUnavailabilities();
+                toast("Demande envoyée à l'administratrice");
+              } catch (err) {
+                toast(err instanceof Error ? err.message : "Erreur", "warn");
+              }
+            })();
           }}
         >
           <Field label="Date"><input type="date" className="app-input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>

@@ -27,6 +27,35 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 21. `039_salon_reminder_email.sql` — rappel J-1 rendez-vous `confirmee`
 22. **`040_shop_audit_fixes.sql`** — EXECUTE sur RPC security definer, `refunded_at` commandes, rate limit, `ORDER_CANCELLED`
 23. **`041_rls_helpers_execute.sql`** — rétablit EXECUTE `authenticated` sur helpers RLS (`is_admin`, etc.)
+24. **`042_salon_hardening.sql`** — validation créneaux, verrous, exclusion, transitions, absences RLS
+
+> **Avant 042 — contrôle chevauchements (obligatoire)** :
+
+```sql
+select string_agg(distinct a.id::text || '<>' || b.id::text, ', ')
+from public.reservations a
+join public.reservations b
+  on a.worker_id is not null and b.worker_id is not null
+ and a.worker_id = b.worker_id and a.id < b.id
+ and a.status in ('confirmee', 'en_cours') and b.status in ('confirmee', 'en_cours')
+ and tstzrange(a.start_at, a.end_at, '[)') && tstzrange(b.start_at, b.end_at, '[)');
+```
+
+> **`chevauchements` = NULL** → OK. Ensuite **ne pas** coller toute la 042 d’un coup dans le SQL Editor : l’éditeur coupe souvent sur les `;` **à l’intérieur** des blocs `do $$` et `create function`, ce qui produit `syntax error at or near "if"` (ligne 19).
+
+### Appliquer la 042 dans le SQL Editor (sans CLI)
+
+**Requêtes prêtes** : dossier [`supabase/migrations/sql_editor/`](../supabase/migrations/sql_editor/) — ouvrir chaque fichier, tout coller, **Run**, dans l’ordre :
+
+| Fichier | Action |
+|---------|--------|
+| `042_00_preco_chevauchements.sql` | optionnel si déjà `null` |
+| `042_01_ddl.sql` | … |
+| `042_02` … `042_10_grants.sql` | une requête par fichier |
+| `042_11_verif.sql` | contrôle final |
+
+1. **Extensions** : activer **`btree_gist`** avant `042_01_ddl.sql` si besoin.
+2. Ne pas exécuter `042_salon_hardening.sql` en un seul copier-coller dans l’éditeur.
 
 > **Ne pas exécuter** `supabase/migrations/_obsolete/032_workshop_paid_registration.sql` (remplacé par 032 enum + 033).
 
@@ -120,6 +149,16 @@ order by routine_name, grantee;
 - Webhook : `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_failed`, `checkout.session.async_payment_succeeded`, **`charge.refunded`**
 - Checkout boutique : `payment_method_types: ["card"]` (Apple Pay / Google Pay via carte — pas de SEPA asynchrone)
 - Activer les e-mails client « Successful payments » en complément (optionnel)
+
+## Recette salon (042, mode test, 2 navigateurs si besoin)
+
+1. Créneau passé ou 03:00 Paris → **400**
+2. Deux réservations simultanées même créneau (préférence Lina) → une **200**, une **409**
+3. Sans préférence → **confirmee** + travailleuse affectée
+4. E-mail cliente existante + autre nom/tél → fiche cliente inchangée, `note` complétée
+5. Absence Lina validée admin → créneaux indispos, RDV touchés en **a_affecter**
+6. Annulation admin → e-mail d'annulation **une seule fois**
+7. Clé **anon** : pas d'EXECUTE sur les RPC `security definer` métier (cf. tableau droits 040)
 
 ## Audit boutique — déjà livré avant 040 (030–031)
 

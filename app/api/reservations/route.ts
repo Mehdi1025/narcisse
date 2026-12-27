@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { requireEmployee } from "@/lib/auth/requireEmployee";
 import { sendSalonConfirmationEmail } from "@/lib/email/sendSalonConfirmation";
+import { mapSalonRpcError } from "@/lib/salon/mapSalonRpcError";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SalonClientTableRow, SalonReservationTableRow } from "@/lib/supabase/database.types";
 import type { WorkerId } from "@/lib/app/types";
@@ -103,7 +104,10 @@ export async function POST(request: Request) {
     p_source: "comptoir",
   });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    const mapped = mapSalonRpcError(error);
+    return NextResponse.json({ error: mapped.message }, { status: mapped.status });
+  }
   const row = data as { id?: string } | null;
   if (row?.id) {
     try {
