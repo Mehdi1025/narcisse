@@ -62,13 +62,13 @@ export default function ExpensesTab() {
     await load();
   };
 
-  const uploadReceipt = async (expenseId: string, file: File) => {
+  const uploadReceipt = async (expenseId: string, file: File, replace = false) => {
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
     const res = await fetch(`/api/admin/expenses/${expenseId}/receipt`, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ extension: ext === "jpeg" ? "jpeg" : ext }),
+      body: JSON.stringify({ extension: ext === "jpeg" ? "jpeg" : ext, replace }),
     });
     const json = await res.json();
     if (!res.ok) return toast(json.error ?? "Préparation envoi impossible", "warn");
@@ -82,6 +82,13 @@ export default function ExpensesTab() {
     if (!conf.ok) return toast(cj.error ?? "Confirmation impossible", "warn");
     toast("Justificatif enregistré");
     await load();
+  };
+
+  const openReceipt = async (expenseId: string) => {
+    const res = await fetch(`/api/admin/expenses/${expenseId}/receipt`, { credentials: "same-origin" });
+    const json = await res.json();
+    if (!res.ok) return toast(json.error ?? "Lecture impossible", "warn");
+    window.open(json.url, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -111,8 +118,13 @@ export default function ExpensesTab() {
             {!e.receipt_path && (
               <span className="rounded-full bg-bordeaux/10 px-2 py-0.5 text-[11px] text-bordeaux">justificatif manquant</span>
             )}
+            {e.receipt_path && (
+              <button type="button" className="text-encre/70 underline" onClick={() => void openReceipt(e.id)}>
+                Voir
+              </button>
+            )}
             <label className="cursor-pointer text-bordeaux underline">
-              Photo / PDF
+              {e.receipt_path ? "Remplacer" : "Photo / PDF"}
               <input
                 type="file"
                 accept="application/pdf,image/*"
@@ -120,7 +132,7 @@ export default function ExpensesTab() {
                 className="hidden"
                 onChange={(ev) => {
                   const f = ev.target.files?.[0];
-                  if (f) void uploadReceipt(e.id, f);
+                  if (f) void uploadReceipt(e.id, f, Boolean(e.receipt_path));
                 }}
               />
             </label>

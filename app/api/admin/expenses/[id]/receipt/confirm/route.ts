@@ -5,7 +5,6 @@ import {
   RECEIPT_BUCKET,
   RECEIPT_MAX_BYTES,
   isAllowedReceiptMime,
-  mimeForReceiptExt,
   parseReceiptExtension,
 } from "@/lib/expenses/receiptStorage";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -38,14 +37,20 @@ export async function POST(_request: Request, ctx: Ctx) {
   }
 
   const meta = match.metadata as { size?: number; mimetype?: string } | null;
-  const mime = meta?.mimetype ?? mimeForReceiptExt(ext);
+  const mime = meta?.mimetype;
+  const size = typeof meta?.size === "number" ? meta.size : undefined;
+
+  if (!mime || size === undefined) {
+    await db.storage.from(RECEIPT_BUCKET).remove([fullPath]);
+    return NextResponse.json({ error: "Métadonnées du fichier incomplètes" }, { status: 400 });
+  }
+
   if (!isAllowedReceiptMime(mime)) {
     await db.storage.from(RECEIPT_BUCKET).remove([fullPath]);
     return NextResponse.json({ error: "Type de fichier non accepté" }, { status: 400 });
   }
 
-  const size = meta?.size ?? (match as { size?: number }).size;
-  if (typeof size === "number" && size > RECEIPT_MAX_BYTES) {
+  if (size > RECEIPT_MAX_BYTES) {
     await db.storage.from(RECEIPT_BUCKET).remove([fullPath]);
     return NextResponse.json({ error: "Fichier trop volumineux (max 10 Mo)" }, { status: 400 });
   }

@@ -13,7 +13,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-const postBodySchema = z.object({ extension: receiptExtensionSchema });
+const postBodySchema = z.object({
+  extension: receiptExtensionSchema,
+  replace: z.boolean().optional(),
+});
 
 export async function GET(_request: Request, ctx: Ctx) {
   const auth = await requireAdmin();
@@ -51,9 +54,21 @@ export async function POST(request: Request, ctx: Ctx) {
   if (!mime) return NextResponse.json({ error: "Format non accepté" }, { status: 400 });
 
   const db = createAdminClient();
-  const { data: expense, error } = await db.from("expenses").select("id, spent_on").eq("id", id).maybeSingle();
+  const { data: expense, error } = await db.from("expenses").select("id, spent_on, receipt_path").eq("id", id).maybeSingle();
   if (error) return NextResponse.json({ error: adminDbErrorMessage() }, { status: 500 });
   if (!expense) return NextResponse.json({ error: "Dépense introuvable" }, { status: 404 });
+
+  if (expense.receipt_path && !parsed.data.replace) {
+    return NextResponse.json(
+      { error: "Un justificatif existe déjà. Utilisez « Remplacer » pour en envoyer un nouveau." },
+      { status: 409 },
+    );
+  }
+
+  if (expense.receipt_path) {
+    await db.storage.from(RECEIPT_BUCKET).remove([expense.receipt_path]);
+    await db.from("expenses").update({ receipt_path: null }).eq("id", id);
+  }
 
   const path = expenseReceiptPath(expense.id, expense.spent_on, ext);
   const { data: signed, error: signErr } = await db.storage.from(RECEIPT_BUCKET).createSignedUploadUrl(path, {
