@@ -8,6 +8,7 @@ import Week from "./worker/Week";
 import Unavailability from "./worker/Unavailability";
 import Notifications from "./Notifications";
 import MesReleves from "./worker/MesReleves";
+import MesDocuments from "./worker/MesDocuments";
 
 function readHash(): { view: ViewId } {
   const [, v] = window.location.hash.replace(/^#\/?/, "").split("/");
@@ -74,6 +75,7 @@ export default function PrestataireApp({
             {view === "off" && <Unavailability me={workerId} />}
             {view === "notifications" && <Notifications profile="prestataire" workerId={workerId} />}
             {view === "releves" && <MesReleves />}
+            {view === "documents" && <MesDocuments />}
           </div>
         </Shell>
       </ToastProvider>

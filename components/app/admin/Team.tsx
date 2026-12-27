@@ -5,6 +5,7 @@ import { patchPrestataire } from "@/lib/app/workersApi";
 import { useStore, useToast } from "@/lib/app/store";
 import { fmtShort, fmtTime, impactedBy, occupancy, startOfDay } from "@/lib/app/rules";
 import AdminSalonProfil from "./AdminSalonProfil";
+import PrestataireDocuments from "./PrestataireDocuments";
 import { Avatar, Button, Card, Empty, Field, Meter, Modal, PoleDot, cx, workerTone } from "../ui";
 
 type ApiPrestataire = {
@@ -151,6 +152,8 @@ export default function Team() {
           </div>
         </form>
       </Card>
+
+      <PrestataireDocuments workers={rows.map((r) => ({ id: r.worker.id, name: r.worker.name }))} />
 
       <div className="grid gap-6 xl:grid-cols-2">
         {rows.map(({ worker: w, raw }) => {
