@@ -20,12 +20,18 @@ const POLE: Record<string, string> = {
   sociale: "Santé sociale",
 };
 
-export default function ReserverPublic() {
+export default function ReserverPublic({
+  initialServiceId = "",
+  initialPrestataire = "",
+}: {
+  initialServiceId?: string;
+  initialPrestataire?: string;
+}) {
   const [workers, setWorkers] = useState<PublicWorkerOption[]>([]);
   const [services, setServices] = useState<Service[]>([]);
-  const [serviceId, setServiceId] = useState("");
+  const [serviceId, setServiceId] = useState(initialServiceId);
   const [date, setDate] = useState("");
-  const [preference, setPreference] = useState<WorkerId | "">("");
+  const [preference, setPreference] = useState<WorkerId | "">((initialPrestataire as WorkerId) || "");
   const [slots, setSlots] = useState<string[]>([]);
   const [startAt, setStartAt] = useState("");
   const [form, setForm] = useState({ full_name: "", phone: "", email: "" });
@@ -40,11 +46,20 @@ export default function ReserverPublic() {
       fetchPublicSalonWorkers().catch(() => [] as PublicWorkerOption[]),
     ])
       .then(([svcJson, workerList]) => {
-        setServices(svcJson.services ?? []);
+        const list = svcJson.services ?? [];
+        setServices(list);
         setWorkers(workerList);
+        if (initialServiceId && list.some((s: Service) => s.id === initialServiceId)) {
+          setServiceId(initialServiceId);
+        } else if (list.length === 1) {
+          setServiceId(list[0].id);
+        }
+        if (initialPrestataire && workerList.some((w: PublicWorkerOption) => w.id === initialPrestataire)) {
+          setPreference(initialPrestataire as WorkerId);
+        }
       })
       .catch(() => setErr("Impossible de charger les prestations"));
-  }, []);
+  }, [initialServiceId, initialPrestataire]);
 
   const loadSlots = useCallback(async () => {
     if (!serviceId || !date) return;

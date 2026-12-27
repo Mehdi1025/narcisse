@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   description: "Réservez une prestation au salon Narcisse en ligne.",
 };
 
-export default function Page() {
-  return <ReserverPublic />;
+type Props = { searchParams: Promise<{ service?: string; prestataire?: string }> };
+
+export default async function Page({ searchParams }: Props) {
+  const q = await searchParams;
+  return <ReserverPublic initialServiceId={q.service?.trim() ?? ""} initialPrestataire={q.prestataire?.trim() ?? ""} />;
 }

@@ -7,6 +7,12 @@ const MESSAGES: Record<string, { status: number; message: string }> = {
   FERMETURE_SALON: { status: 400, message: "Le salon est fermé à cet horaire" },
   PRESTATION_INACTIVE: { status: 400, message: "Cette prestation n'est pas réservable en ligne" },
   PRESTATION_NON_RESERVABLE: { status: 400, message: "Cette prestation n'est pas réservable en ligne" },
+  ANNULATION_TROP_TARD: {
+    status: 400,
+    message: "L'annulation en ligne n'est plus possible pour ce créneau. Contactez le salon.",
+  },
+  JETON_INVALIDE: { status: 404, message: "Lien de gestion invalide ou expiré." },
+  RDV_TERMINE: { status: 400, message: "Ce rendez-vous ne peut plus être modifié en ligne." },
 };
 
 const GENERIC = { status: 400, message: "Réservation impossible pour ce créneau. Réessayez ou contactez le salon." };

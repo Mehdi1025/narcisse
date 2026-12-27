@@ -179,6 +179,7 @@ export type SalonReservationTableRow = {
   confirmation_email_sent_at: string | null;
   reminder_email_sent_at: string | null;
   cancellation_email_sent_at: string | null;
+  management_token: string;
   created_at: string;
 };
 
@@ -546,6 +547,14 @@ export type Database = {
       merge_clients: {
         Args: { p_source: string; p_into: string };
         Returns: void;
+      };
+      get_salon_reservation_by_management_token: {
+        Args: { p_token: string };
+        Returns: Record<string, unknown> | null;
+      };
+      cancel_salon_reservation_by_management_token: {
+        Args: { p_token: string };
+        Returns: Record<string, unknown>;
       };
       transition_salon_reservation: {
         Args: { p_id: string; p_status: string; p_note?: string | null };

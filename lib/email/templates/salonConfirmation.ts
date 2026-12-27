@@ -10,6 +10,7 @@ export type SalonConfirmationEmailInput = {
   ends_at: string;
   worker_name: string | null;
   status: string;
+  management_token?: string | null;
 };
 
 function formatWhen(starts_at: string, ends_at: string): string {
@@ -28,7 +29,10 @@ export function buildSalonConfirmationEmail(
   const pending = input.status === "a_affecter";
 
   const cancel = salonCancellationShort();
-  const cancelPage = `${origin}/reserver/annuler`;
+  const managePage = input.management_token
+    ? `${origin}/reserver/gerer/${encodeURIComponent(input.management_token)}`
+    : null;
+  const cancelPage = managePage ?? `${origin}/reserver/annuler`;
   const headline = pending ? "Demande de rendez-vous enregistrée" : "Rendez-vous confirmé";
   const assignLine = pending
     ? "Nous vous confirmerons l'horaire et la praticienne très prochainement."
@@ -45,7 +49,7 @@ export function buildSalonConfirmationEmail(
 <p style="font-size:14px;line-height:1.55;"><strong>${escapeHtml(input.service_name)}</strong><br/>
 <strong>Date :</strong> ${escapeHtml(when)}<br/>${assignLine}</p>
 <p style="margin:16px 0 0;font-size:13px;line-height:1.55;color:#5a6270;">${escapeHtml(cancel)}</p>
-<p style="margin:12px 0 0;font-size:13px;line-height:1.55;"><a href="${cancelPage}">Modifier ou annuler un rendez-vous</a></p>
+<p style="margin:12px 0 0;font-size:13px;line-height:1.55;"><a href="${cancelPage}">${managePage ? "Gérer ou annuler ce rendez-vous" : "Modifier ou annuler un rendez-vous"}</a></p>
 <p style="margin:16px 0 0;font-size:12px;color:#5a6270;"><a href="${origin}${legalLinks.privacy}">Politique de confidentialité</a></p>
 </td></tr></table></body></html>`;
 
