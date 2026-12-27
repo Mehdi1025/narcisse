@@ -7,11 +7,12 @@ import { fetchPublicSalonWorkers, type PublicWorkerOption } from "@/lib/app/cata
 import type { WorkerId } from "@/lib/app/types";
 import { fmtDay, fmtTime } from "@/lib/app/rules";
 import { salonCancellationShort } from "@/lib/salon/cancellationNotice";
+import { formatServicePrice } from "@/lib/salon/formatPrice";
 import Header from "@/components/sections/Header";
 import Footer from "@/components/sections/Footer";
 import Ready from "@/components/providers/Ready";
 
-type Service = { id: string; name: string; pole: string; duration_minutes: number };
+type Service = { id: string; name: string; pole: string; duration_minutes: number; price_cents: number | null };
 
 const POLE: Record<string, string> = {
   mentale: "Santé mentale",
@@ -143,7 +144,7 @@ export default function ReserverPublic() {
                   <option value="">— Choisir —</option>
                   {services.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} · {POLE[s.pole] ?? s.pole} · {s.duration_minutes} min
+                      {s.name} · {POLE[s.pole] ?? s.pole} · {s.duration_minutes} min · {formatServicePrice(s.price_cents)}
                     </option>
                   ))}
                 </select>

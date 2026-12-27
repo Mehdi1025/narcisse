@@ -1,15 +1,25 @@
 import { NextResponse } from "next/server";
-import { loadSalonCatalogFromDb } from "@/lib/salon/loadCatalog";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function GET() {
   try {
-    const { services } = await loadSalonCatalogFromDb();
+    const db = createAdminClient();
+    const { data, error } = await db
+      .from("services")
+      .select("id, name, pole, duration_minutes, price_cents, sort_order")
+      .eq("active", true)
+      .eq("bookable_online", true)
+      .order("sort_order")
+      .order("pole")
+      .order("name");
+    if (error) throw new Error(error.message);
     return NextResponse.json({
-      services: services.map((s) => ({
+      services: (data ?? []).map((s) => ({
         id: s.id,
         name: s.name,
         pole: s.pole,
-        duration_minutes: s.duration,
+        duration_minutes: s.duration_minutes,
+        price_cents: s.price_cents,
       })),
     });
   } catch (e) {

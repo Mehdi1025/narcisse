@@ -130,6 +130,27 @@ export type SalonServiceTableRow = {
   name: string;
   pole: string;
   duration_minutes: number;
+  price_cents: number | null;
+  active: boolean;
+  bookable_online: boolean;
+  description: string;
+  sort_order: number;
+  updated_at: string;
+};
+
+export type SalonOpeningHourTableRow = {
+  dow: number;
+  open_time: string | null;
+  close_time: string | null;
+  closed: boolean;
+};
+
+export type SalonClosureTableRow = {
+  id: string;
+  start_at: string;
+  end_at: string;
+  reason: string;
+  created_at: string;
 };
 
 export type SalonClientTableRow = {
@@ -137,6 +158,10 @@ export type SalonClientTableRow = {
   name: string;
   phone: string;
   email: string | null;
+  notes: string;
+  marketing_consent: boolean;
+  anonymized_at: string | null;
+  updated_at: string;
   created_at: string;
 };
 
@@ -207,8 +232,20 @@ export type Database = {
       };
       services: {
         Row: SalonServiceTableRow;
-        Insert: SalonServiceTableRow;
+        Insert: Omit<SalonServiceTableRow, "updated_at"> & { updated_at?: string };
         Update: Partial<SalonServiceTableRow>;
+        Relationships: [];
+      };
+      salon_opening_hours: {
+        Row: SalonOpeningHourTableRow;
+        Insert: SalonOpeningHourTableRow;
+        Update: Partial<SalonOpeningHourTableRow>;
+        Relationships: [];
+      };
+      salon_closures: {
+        Row: SalonClosureTableRow;
+        Insert: Omit<SalonClosureTableRow, "id" | "created_at"> & { id?: string; created_at?: string };
+        Update: Partial<SalonClosureTableRow>;
         Relationships: [];
       };
       clients: {
@@ -501,6 +538,14 @@ export type Database = {
       assign_salon_reservation: {
         Args: { p_reservation_id: string; p_worker_id: string };
         Returns: Record<string, unknown>;
+      };
+      salon_pick_auto_worker: {
+        Args: { p_service_id: string; p_start: string; p_end: string };
+        Returns: string | null;
+      };
+      merge_clients: {
+        Args: { p_source: string; p_into: string };
+        Returns: void;
       };
       transition_salon_reservation: {
         Args: { p_id: string; p_status: string; p_note?: string | null };
