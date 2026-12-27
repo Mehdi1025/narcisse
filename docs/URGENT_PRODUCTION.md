@@ -29,7 +29,32 @@ Exécuter dans le SQL Editor, **dans l’ordre** :
 23. **`041_rls_helpers_execute.sql`** — rétablit EXECUTE `authenticated` sur helpers RLS (`is_admin`, etc.)
 24. **`042_salon_hardening.sql`** — validation créneaux, verrous, exclusion, transitions, absences RLS — **déjà en prod** (SQL appliqué) ; **code** aligné après merge `lot-s` → `main` (déploiement Vercel **sans** nouvelle migration).
 
-25. **`043_admin_prestataires.sql`** puis **`044_salon_prestataires_n.sql`** — lot P (branche `lot-p`, **code TypeScript aligné sur `lot-p`**, **pas en prod** avant audit migrations + revue). Voir `docs/ARCHITECTURE_ROLES.md`.
+25. **`043_admin_prestataires.sql`** puis **`044_salon_prestataires_n.sql`** — lot P (merge `main`, code + migrations alignés). Voir `docs/ARCHITECTURE_ROLES.md`. Appliquer en prod avec `npm run db:apply-043-044` (pré-contrôle chevauchements inclus).
+
+### Purge données de démo (prod, catalogue réel conservé)
+
+Quand : **après** 043/044 et déploiement lot P, **avant** la bascule prestataires (`retire-legacy-workers.mjs`) ou la recette sur une base encore remplie de RDV / commandes / ateliers fictifs.
+
+Prérequis :
+
+- `.env.local` : `DIRECT_URL` ou `SUPABASE_DB_PASSWORD` (connexion **postgres** — nécessaire pour remettre `stock_on_hand` / `stock_reserved` sans déclencher `products_protect_stock`).
+- Pour `--apply` uniquement : `SUPABASE_SERVICE_ROLE_KEY` (suppression Auth des comptes legacy **lina** / **t2** après le COMMIT SQL).
+
+**Toujours** lancer d’abord la simulation (ROLLBACK, aucune modification) :
+
+```bash
+npm run db:purge-demo
+```
+
+Vérifier le rapport : comptes par table, stock avant/après (cible = physique actuel moins ventes test, puis un mouvement `inventaire` par produit). Si OK :
+
+```bash
+npm run db:purge-demo -- --apply
+```
+
+Sauvegarde Supabase recommandée avant `--apply`. En cas d’échec SQL, la transaction entière est annulée. Si `retire-legacy-workers.mjs --apply` a déjà supprimé lina/t2, l’étape Auth du purge ne fait rien (message explicite).
+
+**Conservé** : `services`, `products`, `shop_settings`, admin, prestataires créés depuis l’admin (workers ≠ lina/t2 + leurs profils Auth).
 
 > **042 déjà faite** — le contrôle ci-dessous ne sert qu’en cas de ré-application sur une autre base :
 
@@ -131,7 +156,15 @@ order by routine_name, grantee;
 - **Sign up** : désactivé pour le public
 - Confirm email : selon politique choisie
 - Mots de passe de démo : changés en prod (`npm run passwords:demo` ne doit plus servir en prod)
-- **Admin en `@narcisse.local`** : ne reçoit aucun e-mail (invitation, recovery). Avant le « mot de passe oublié » en prod, remplacer par un **vrai e-mail** : *Authentication → Users* → modifier l’utilisateur admin (ou recréer le lien `profiles` / Auth).
+- **Connexion admin** : alias **`admin`** → `admin@narcisse.local` (inchangé). Ce domaine ne reçoit pas les e-mails (recovery, etc.) : avant d’activer le « mot de passe oublié » en prod, passer à un **vrai e-mail** avec le script ci-dessous (à lancer plus tard, pas obligatoire tant que l’admin reste sur `@narcisse.local`).
+
+```bash
+# .env.local : ADMIN_LOGIN_EMAIL=<vrai e-mail> (cible du script uniquement)
+node scripts/set-admin-email.mjs        # simulation
+node scripts/set-admin-email.mjs --apply
+```
+
+Met à jour Supabase Auth (`email_confirm: true`) et `profiles.username`. Penser ensuite à aligner l’alias de login si vous changez la politique côté code. Alternative manuelle : *Authentication → Users*.
 
 ### Smoke test après déploiement lot-s (code = 042)
 
@@ -143,6 +176,7 @@ order by routine_name, grantee;
 - `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET`
 - `RESEND_API_KEY` + `EMAIL_FROM` (domaine vérifié)
 - `NEXT_PUBLIC_SITE_URL`
+- **`ADMIN_LOGIN_EMAIL`** (local / script) — e-mail cible de `scripts/set-admin-email.mjs` (optionnel tant que l’admin reste sur `admin@narcisse.local`)
 - `CRON_SECRET` — autorise `GET /api/cron/workshop-reminders` (Vercel Cron + test manuel `Authorization: Bearer …`)
 - Boutique livraison : laisser **`SHOP_SHIPPING_ENABLED`** et **`NEXT_PUBLIC_SHOP_SHIPPING_ENABLED`** vides en production tant que les CGV livraison ne sont pas prêtes (les deux à `1` pour activer).
 
