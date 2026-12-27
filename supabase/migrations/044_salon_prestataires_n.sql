@@ -293,3 +293,32 @@ $$;
 
 revoke all on function public.salon_can_assign_worker(text, text, timestamptz, timestamptz, uuid, boolean) from public, anon, authenticated;
 grant execute on function public.salon_can_assign_worker(text, text, timestamptz, timestamptz, uuid, boolean) to authenticated, service_role;
+
+-- ─── Assertion lot P (EXECUTE helpers / SECURITY DEFINER) ───
+do $$
+declare
+  r record;
+begin
+  for r in
+    select p.oid::regprocedure as func_sig
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.prosecdef
+      and has_function_privilege('anon', p.oid, 'EXECUTE')
+  loop
+    raise exception '044: fonction SECURITY DEFINER exécutable par anon: %', r.func_sig;
+  end loop;
+
+  for r in
+    select p.proname
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in ('is_admin', 'is_employee', 'is_prestataire', 'current_worker_id', 'current_app_role')
+      and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
+  loop
+    raise exception '044: helper % non exécutable par authenticated', r.proname;
+  end loop;
+end
+$$;

@@ -11,3 +11,4 @@ next-env.d.ts
 *.tsbuildinfo
 .DS_Store
 .tmp-boutique-import
+data/db

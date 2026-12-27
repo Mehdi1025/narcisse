@@ -1,16 +1,19 @@
 -- 043 — Lot P (admin unique, prestataires N) : schéma workers, helpers, retrait boutique employée
 
 -- ─── workers : N prestataires ───
+alter table public.workers drop constraint if exists workers_id_check;
+
 do $$
 declare
   r record;
 begin
   for r in
-    select conname
-    from pg_constraint
-    where conrelid = 'public.workers'::regclass
-      and contype = 'c'
-      and pg_get_constraintdef(oid) ilike '%id in%'
+    select c.conname
+    from pg_constraint c
+    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
+    where c.conrelid = 'public.workers'::regclass
+      and c.contype = 'c'
+      and a.attname = 'id'
   loop
     execute format('alter table public.workers drop constraint if exists %I', r.conname);
   end loop;
@@ -24,13 +27,17 @@ alter table public.workers
   add column if not exists first_name text,
   add column if not exists last_name text not null default '',
   add column if not exists active boolean not null default true,
-  add column if not exists bookable_online boolean not null default true;
+  add column if not exists bookable_online boolean not null default true,
+  add column if not exists email text,
+  add column if not exists phone text,
+  add column if not exists color text,
+  add column if not exists deactivated_at timestamptz;
 
 update public.workers
 set
   first_name = coalesce(
     nullif(split_part(trim(name), ' ', 1), ''),
-  trim(name)),
+    trim(name)),
   last_name = case
     when position(' ' in trim(name)) > 0 then trim(substring(trim(name) from position(' ' in trim(name)) + 1))
     else ''
@@ -40,6 +47,8 @@ where first_name is null;
 alter table public.workers alter column first_name set not null;
 
 update public.workers set active = true, bookable_online = true where id in ('lina', 't2');
+
+alter table public.workshops alter column proposed_by drop not null;
 
 -- ─── profils : admin peut avoir worker_id (propre agenda) ; employee → tout worker actif ───
 alter table public.profiles drop constraint if exists profiles_worker_check;
@@ -90,6 +99,14 @@ set search_path = public
 as $$
   select public.is_employee();
 $$;
+
+revoke all on function public.is_employee() from public, anon, authenticated;
+revoke all on function public.is_prestataire() from public, anon, authenticated;
+revoke all on function public.current_worker_id() from public, anon, authenticated;
+
+grant execute on function public.is_employee() to authenticated, service_role;
+grant execute on function public.is_prestataire() to authenticated, service_role;
+grant execute on function public.current_worker_id() to authenticated, service_role;
 
 -- ─── Notifications : destinataire prestataire par worker_id ───
 alter table public.notifications
@@ -147,18 +164,31 @@ drop function if exists public.employee_transition_shop_order(uuid, public.shop_
 drop function if exists public.employee_pickup_by_order_number(text, text);
 drop function if exists public.admin_review_workshop(uuid, text, text);
 
--- ─── Assertion lot P ───
+-- ─── Assertion lot P (EXECUTE helpers / SECURITY DEFINER) ───
 do $$
+declare
+  r record;
 begin
-  if exists (
-    select 1
+  for r in
+    select p.oid::regprocedure as func_sig
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
-      and p.proname in ('is_employee', 'is_prestataire', 'current_worker_id')
+      and p.prosecdef
       and has_function_privilege('anon', p.oid, 'EXECUTE')
-  ) then
-    raise exception '043: helper salon exposé à anon';
-  end if;
+  loop
+    raise exception '043: fonction SECURITY DEFINER exécutable par anon: %', r.func_sig;
+  end loop;
+
+  for r in
+    select p.proname
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in ('is_admin', 'is_employee', 'is_prestataire', 'current_worker_id', 'current_app_role')
+      and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
+  loop
+    raise exception '043: helper % non exécutable par authenticated', r.proname;
+  end loop;
 end
 $$;
